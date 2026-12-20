@@ -80,18 +80,17 @@ Acceptance criteria:
 
 ## Milestone 5 — AI evaluation ⏳
 
-Optional Python evaluator, model evaluation, semantic assertions, quality
-reports.
+Optional LLM-as-judge provider, semantic assertions, quality reports.
 
-**Deliverable:** agent-specific quality testing.
+**Deliverable:** agent-specific quality testing that never becomes a runtime requirement.
 
 Acceptance criteria:
 
-- [ ] Versioned JSON contract between Go and Python.
-- [ ] Bounded payloads/timeouts/memory; isolated process.
+- [ ] Go `Judge` interface with a bounded request/verdict payload.
+- [ ] Bounded payloads/timeouts/budgets; redaction before any outbound call.
 - [ ] LLM-as-judge, embedding similarity, statistical scoring.
-- [ ] Graceful degradation when the evaluator is unavailable.
-- [ ] Core functionality proven to work without Python.
+- [ ] Graceful degradation when the judge provider is unavailable.
+- [ ] Core functionality proven to work without any external AI provider.
 
 ## Milestone 6 — Distribution ⏳
 

@@ -36,16 +36,16 @@ assumes more telemetry than n8n actually exposes.
 | 2 | n8n integration: public API client, instance registration, workflow discovery, execution polling, durable ingestion | ⏳ |
 | 3 | Test Lab: contracts, fixtures, orchestration, assertions, regression reports | ⏳ |
 | 4 | Reliability: failure classification, recovery, reconciliation, operational dashboard | ⏳ |
-| 5 | AI evaluation (optional Python worker) | ⏳ |
+| 5 | AI evaluation (optional LLM-as-judge provider) | ⏳ |
 | 6 | Distribution: docs, samples, one-command install, security review, OSS release | ⏳ |
 
 ## Stack
 
-Go 1.27 · chi · `html/template` + HTMX · PostgreSQL 17 · pgx · sqlc · goose ·
-River (M2) · `log/slog` · Docker Compose · GitHub Actions.
+Go 1.27 · chi · templ + HTMX · PostgreSQL 17 · pgx · sqlc · goose ·
+River · `log/slog` · Docker Compose · GitHub Actions.
 
 No Kafka. No Temporal. No Redis. No Kubernetes. No SPA. One binary, one database,
-one optional Python evaluator.
+no Python runtime.
 
 ## Quick start
 

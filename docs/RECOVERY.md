@@ -107,7 +107,7 @@ migrations idempotently, and verifies core tables.
 | Dependency down | Effect |
 | --- | --- |
 | n8n unreachable | Polling pauses, integration marked degraded, dashboard still works |
-| Python evaluator down (M5) | AI evaluation unavailable; ingestion, contracts, non-AI tests unaffected |
+| Optional LLM judge unavailable (M5) | AI-assisted judgement skipped; deterministic contracts still enforced |
 | Database down | Readiness fails, ingestion refuses (fail closed), process retries connection |
 | Disk full | Writes fail closed; health degraded; alert |
 

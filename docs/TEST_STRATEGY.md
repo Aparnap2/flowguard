@@ -13,7 +13,7 @@ cannot prove its own durability is not trustworthy.
 | Fault injection | integration harness | localhost only | < 10 min | nightly + release |
 | Security | authorization/CSRF/SSRF tests | localhost only | < 2 min | every push |
 | UI | Playwright (M3+) | localhost | < 5 min | PRs touching UI |
-| Evals | Python evaluator harness (M5) | mocked unless manual | separate pipeline | nightly |
+| Evals | Optional LLM-judge harness (M5) | mocked unless manual | separate pipeline | nightly |
 
 **No real third-party API calls in unit or integration tests.** n8n responses are
 recorded fixtures; the live n8n spike is a separate, manually-run experiment.

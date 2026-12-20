@@ -54,7 +54,7 @@ execution infrastructure (queue, worker, retries); it observes and verifies.
 | Kafka / Temporal / Redis | Not needed initially for a monitoring control plane. Redis is a hard dependency for n8n queue mode, but FlowGuard's own queue is Postgres-backed. |
 | Kubernetes | Operational overhead unjustified for early self-hosted single-tenant deployments. |
 | OpenTelemetry | Go has official traces/metrics instrumentation; vendor-neutral. |
-| templ vs html/template | templ gives component templating + compile-time checks; `html/template` has zero codegen and fewer dependencies. Decision: `html/template` for M1 (see ADR-0006). |
+| templ vs html/template | templ gives component templating + compile-time checks; `html/template` has zero codegen and fewer dependencies. Decision: templ adopted (ADR-0010), superseding ADR-0006. |
 | sqlc | Typed SQL from explicit queries; keeps relational invariants inspectable and testable without an ORM. |
 | Goose | Versioned SQL migrations, embeddable in the binary. |
 

@@ -51,21 +51,20 @@ internal/
 ├── config/               env-only configuration, validation (fail fast)
 ├── observability/        slog setup, request logging, metrics, (M4) OpenTelemetry
 ├── storage/              pgxpool, goose migrations (embed), sqlc queries, repositories
-│   ├── migrations/       embedded SQL migrations
 │   ├── queries/          sqlc source
 │   └── sqlcgen/          generated typed queries (do not edit)
 ├── auth/                 password hashing, sessions, CSRF, middleware, rate limiting
 ├── domain/               entities, value types, state machines, invariants (pure Go)
-├── audit/                append-only audit log writer
-├── n8n/                  public API client & versioned adapter (M2)
-├── ingestion/            durable event inbox & deduplication (M2)
-├── execution/            execution records & reconciliation (M2/M4)
-├── testing/              contracts, fixtures, orchestration, assertions (M3)
-├── jobs/                 River workers & scheduler (M2)
-├── recovery/             classification, replay safety, recovery plans (M4)
-├── validation/           input/contract schema validation (JSON Schema, Go)
+├── secret/               AES-256-GCM credential encryption at rest
+├── n8n/                  public API client, SSRF guard, instance/sync service (M2)
+├── ingestion/            durable event inbox & deduplication (planned)
+├── execution/            execution records & reconciliation (planned)
+├── testing/              contracts, fixtures, orchestration, assertions (planned M3)
+├── jobs/                 River workers & periodic scheduler (M2)
+├── recovery/             classification, replay safety, recovery plans (planned M4)
+├── validation/           input/contract schema validation (planned)
 ├── evaluator/            Go Evaluator interface + schema/exact/regex/business-rule
-│                         evaluators + optional LLM judge interface (M3/M5)
+│                         evaluators + optional LLM judge interface
 └── web/                  chi routes, handlers, middleware, templ rendering, static assets
 web/
 ├── templates/            templ components and generated *_templ.go (embedded)
@@ -75,9 +74,9 @@ deploy/                   Dockerfile, docker-compose.yml
 docs/                     engineering & product documentation
 ```
 
-Dependency rule: `web → domain/{auth,audit,...} → storage`; `domain` is pure and
-imports neither `web` nor `storage` implementations (only interfaces it defines
-or consumes). `cmd` wires concrete adapters.
+Dependency rule: `web → {auth, n8n, jobs} → storage → domain`; `domain` is pure
+and imports neither transport nor storage implementations. `cmd` wires concrete
+adapters.
 
 Package boundaries represent **business capabilities**, not technical layers.
 

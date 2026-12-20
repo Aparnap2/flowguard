@@ -25,7 +25,7 @@ dossier. Implementation arrives per milestone (see `docs/ROADMAP.md`)._
 | IntegrationHealth | External dependency status | | | | ✅ | |
 | CostRecord | Estimated/measured expenditure | | | | ✅ | ✅ |
 | Deployment | Workflow version promotion record | | | ✅ | | |
-| Evaluation | Optional Python-evaluator result | | | | | ✅ |
+| Evaluation | Optional LLM-as-judge result (Go interface) | | | | | ✅ |
 
 ## 2. Execution vs BusinessOperation
 

@@ -70,11 +70,13 @@ control. M1 exposes user management to `owner`/`admin` only.
 
 - All form/query input validated and bounded before use.
 - SQL is parameterized only; no string-built queries.
-- Templates use `html/template` contextual auto-escaping; no `template.HTML`
+- Templates are templ components with contextual auto-escaping; no raw HTML
   on user data.
-- SSRF protection for the n8n client (M2): URL scheme allow-list (`http`/
-  `https`), no redirects to different hosts, no link-local/metadata IP ranges,
-  bounded response size, explicit timeouts.
+- SSRF protection for the n8n client: URL scheme allow-list (`http`/`https`),
+  redirects disabled, metadata/link-local/multicast ranges blocked while
+  loopback and private ranges stay allowed for self-hosted n8n, dial-time
+  address re-check, environment proxies disabled, bounded response size and
+  explicit timeouts.
 - JSON payloads are size-limited and schema-validated.
 
 ## 7. Database
