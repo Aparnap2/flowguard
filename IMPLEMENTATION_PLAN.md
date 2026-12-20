@@ -241,6 +241,42 @@ action even if the response was lost.
 - [x] Document deployment security (`docs/OPERATIONS.md`, `docs/SECURITY.md`)
 - [ ] Review dependencies for vulnerabilities (`govulncheck` target exists; run + record evidence)
 
+### 9a. Failure readiness and resilience
+
+_Design principle: FlowGuard must stay safe, observable, recoverable and predictable when its own components fail. Full checklist and evidence: [`docs/FAILURE_READINESS.md`](docs/FAILURE_READINESS.md); per-component analysis: [`docs/FMEA.md`](docs/FMEA.md). These are targets until tests prove them._
+
+**P0 — required from the beginning**
+
+- [x] Idempotency keys and unique constraints for ingested n8n resources
+- [x] Database transactions for related state changes (business row + audit)
+- [x] Durable event ingestion into PostgreSQL before acknowledgement
+- [x] Bounded retries (hard cap 3) in the n8n client
+- [ ] Exponential backoff with jitter (backoff exists; jitter pending)
+- [ ] Explicit business-operation state machine (M3)
+- [x] Structured append-only audit history
+- [x] Graceful shutdown with a drain deadline
+- [ ] Failure injection tests beyond httptest error paths (kill app, restart DB, disconnect n8n)
+
+**P1/P2**
+
+- [x] Circuit breaker for a persistently failing n8n dependency
+- [ ] Backpressure, reconciliation jobs, dead-letter handling
+- [ ] Worker/queue visibility (queue depth, oldest pending job, failed jobs)
+- [ ] Retention and cleanup for stored executions
+- [ ] Backup/restore drill with documented RPO/RTO
+- [ ] Restart recovery proofs (app, PostgreSQL, workers)
+- [ ] HA PostgreSQL, distributed workers, disaster-recovery automation (scale-driven)
+
+**Guarantees to prove before release**
+
+- [x] No false success acknowledgement on database failure (redirect only after commit)
+- [x] n8n outage degrades the integration without corrupting local state
+- [ ] Acknowledged events durably recorded (webhook ingestion not built yet)
+- [ ] Duplicate-safe processing (business-operation level)
+- [ ] Job recovery after process restart (River pending)
+- [ ] No blind replay of uncertain external side effects (Recovery Assistant pending)
+- [ ] Recovery pre/postcondition verification
+
 ### 10. Testing and quality assurance
 
 - [ ] Unit tests for domain logic (domain state machines not yet implemented)
