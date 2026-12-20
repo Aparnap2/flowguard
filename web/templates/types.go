@@ -118,6 +118,90 @@ type InstanceDetailData struct {
 	CanManage  bool
 }
 
+// ContractsData backs the contracts list and creation page.
+type ContractsData struct {
+	BaseData
+	Contracts []ContractRow
+	CanWrite  bool
+	FormName  string
+	FormDesc  string
+	FormWfID  string
+	FormRules string
+}
+
+// ContractRow is a display projection of a Workflow Contract.
+type ContractRow struct {
+	ID            string
+	Name          string
+	Description   string
+	WorkflowID    string
+	LatestVersion int
+	UpdatedAt     string
+	LastRunID     string
+	LastRunLabel  string
+	LastRunClass  string
+	HasRegression bool
+}
+
+// ContractDetailData backs the contract editor, test runner, and run history page.
+type ContractDetailData struct {
+	BaseData
+	Contract   ContractRow
+	CanWrite   bool
+	RulesJSON  string
+	FormName   string
+	FormDesc   string
+	FormWfID   string
+	FormRules  string
+	FormInput  string
+	FormOutput string
+	Versions   []ContractVersionRow
+	Runs       []ContractRunRow
+}
+
+// ContractVersionRow is a display projection of an immutable contract version.
+type ContractVersionRow struct {
+	Version     int
+	ContentHash string
+	CreatedAt   string
+}
+
+// ContractRunRow is a display projection of a contract evaluation run.
+type ContractRunRow struct {
+	ID                 string
+	ContractID         string
+	Version            int
+	Passed             bool
+	Regression         bool
+	RegressedFromRunID string
+	StatusLabel        string
+	StatusClass        string
+	Summary            string
+	CreatedAt          string
+}
+
+// ContractRunDetailData backs the contract run results page.
+type ContractRunDetailData struct {
+	BaseData
+	Contract     ContractRow
+	Run          ContractRunRow
+	Results      []ContractRuleResultRow
+	InputSample  string
+	OutputSample string
+}
+
+// ContractRuleResultRow is a display projection of one evaluated rule.
+type ContractRuleResultRow struct {
+	RuleID      string
+	RuleKind    string
+	Evaluator   string
+	Passed      bool
+	StatusLabel string
+	StatusClass string
+	Message     string
+	Details     string
+}
+
 // WorkflowRow is a discovered n8n workflow.
 type WorkflowRow struct {
 	ExternalID string

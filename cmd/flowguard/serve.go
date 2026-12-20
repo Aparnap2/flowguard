@@ -12,6 +12,7 @@ import (
 
 	"github.com/Aparnap2/flowguard/internal/auth"
 	"github.com/Aparnap2/flowguard/internal/config"
+	"github.com/Aparnap2/flowguard/internal/contract"
 	"github.com/Aparnap2/flowguard/internal/jobs"
 	"github.com/Aparnap2/flowguard/internal/n8n"
 	"github.com/Aparnap2/flowguard/internal/observability"
@@ -75,6 +76,10 @@ func runServe(_ []string) error {
 	if err != nil {
 		return err
 	}
+	contractService, err := contract.NewService(store, logger)
+	if err != nil {
+		return err
+	}
 
 	jobClient, err := jobs.New(ctx, store.Pool(), n8nService, logger, jobs.Config{RunOnStart: true})
 	if err != nil {
@@ -92,14 +97,15 @@ func runServe(_ []string) error {
 	}()
 
 	server, err := web.NewServer(web.Deps{
-		Config:  cfg,
-		Logger:  logger,
-		Auth:    authService,
-		Store:   store,
-		Metrics: metrics,
-		N8N:     n8nService,
-		Version: version,
-		Commit:  commit,
+		Config:    cfg,
+		Logger:    logger,
+		Auth:      authService,
+		Store:     store,
+		Metrics:   metrics,
+		N8N:       n8nService,
+		Contracts: contractService,
+		Version:   version,
+		Commit:    commit,
 	})
 	if err != nil {
 		return err

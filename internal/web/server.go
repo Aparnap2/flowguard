@@ -15,6 +15,7 @@ import (
 
 	"github.com/Aparnap2/flowguard/internal/auth"
 	"github.com/Aparnap2/flowguard/internal/config"
+	"github.com/Aparnap2/flowguard/internal/contract"
 	"github.com/Aparnap2/flowguard/internal/domain"
 	"github.com/Aparnap2/flowguard/internal/n8n"
 	"github.com/Aparnap2/flowguard/internal/observability"
@@ -39,29 +40,43 @@ type N8NService interface {
 	View(ctx context.Context, id uuid.UUID) (n8n.View, error)
 }
 
+// ContractService is the Test Lab surface the web layer needs. It is satisfied
+// by *contract.Service.
+type ContractService interface {
+	List(ctx context.Context) ([]contract.ListItem, error)
+	Get(ctx context.Context, id uuid.UUID) (contract.Detail, error)
+	Create(ctx context.Context, actor contract.Actor, in contract.CreateInput) (domain.Contract, domain.ContractVersion, error)
+	Update(ctx context.Context, actor contract.Actor, in contract.UpdateInput) (domain.Contract, domain.ContractVersion, error)
+	Delete(ctx context.Context, actor contract.Actor, id uuid.UUID) error
+	Run(ctx context.Context, actor contract.Actor, contractID uuid.UUID, inputJSON, outputJSON string) (domain.ContractRun, error)
+	GetRun(ctx context.Context, contractID, runID uuid.UUID) (domain.ContractRun, error)
+}
+
 // Deps are the server's collaborators.
 type Deps struct {
-	Config  config.Config
-	Logger  *slog.Logger
-	Auth    *auth.Service
-	Store   Store
-	Metrics *observability.Registry
-	N8N     N8NService
-	Version string
-	Commit  string
+	Config    config.Config
+	Logger    *slog.Logger
+	Auth      *auth.Service
+	Store     Store
+	Metrics   *observability.Registry
+	N8N       N8NService
+	Contracts ContractService
+	Version   string
+	Commit    string
 }
 
 // Server holds HTTP dependencies.
 type Server struct {
-	cfg     config.Config
-	log     *slog.Logger
-	auth    *auth.Service
-	store   Store
-	metrics *observability.Registry
-	n8n     N8NService
-	version string
-	commit  string
-	started time.Time
+	cfg       config.Config
+	log       *slog.Logger
+	auth      *auth.Service
+	store     Store
+	metrics   *observability.Registry
+	n8n       N8NService
+	contracts ContractService
+	version   string
+	commit    string
+	started   time.Time
 }
 
 // NewServer builds the server and parses templates.
@@ -70,15 +85,16 @@ func NewServer(d Deps) (*Server, error) {
 		return nil, errors.New("web: server dependencies are required")
 	}
 	return &Server{
-		cfg:     d.Config,
-		log:     d.Logger,
-		auth:    d.Auth,
-		store:   d.Store,
-		metrics: d.Metrics,
-		n8n:     d.N8N,
-		version: d.Version,
-		commit:  d.Commit,
-		started: time.Now(),
+		cfg:       d.Config,
+		log:       d.Logger,
+		auth:      d.Auth,
+		store:     d.Store,
+		metrics:   d.Metrics,
+		n8n:       d.N8N,
+		contracts: d.Contracts,
+		version:   d.Version,
+		commit:    d.Commit,
+		started:   time.Now(),
 	}, nil
 }
 
@@ -124,6 +140,18 @@ func (s *Server) Handler() http.Handler {
 
 			r.Get("/instances", s.instancesPage)
 			r.Get("/instances/{id}", s.instanceDetail)
+
+			r.Get("/contracts", s.contractsPage)
+			r.Get("/contracts/{id}", s.contractDetail)
+			r.Get("/contracts/{id}/runs/{runID}", s.contractRunDetail)
+
+			r.Group(func(r chi.Router) {
+				r.Use(auth.RequireRole(domain.RoleOwner, domain.RoleAdmin, domain.RoleMember))
+				r.Post("/contracts", s.createContract)
+				r.Post("/contracts/{id}/update", s.updateContract)
+				r.Post("/contracts/{id}/delete", s.deleteContract)
+				r.Post("/contracts/{id}/run", s.runContract)
+			})
 
 			r.Group(func(r chi.Router) {
 				r.Use(auth.RequireRole(domain.RoleOwner, domain.RoleAdmin))

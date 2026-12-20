@@ -395,6 +395,16 @@ func flashMessage(code string) string {
 		return "Connection OK."
 	case "instance-test-failed":
 		return "Connection check failed; see the status below."
+	case "contract-created":
+		return "Contract created."
+	case "contract-updated":
+		return "New contract version saved."
+	case "contract-deleted":
+		return "Contract deleted."
+	case "contract-run-passed":
+		return "Contract run passed."
+	case "contract-run-failed":
+		return "Contract run failed; see rule results below."
 	default:
 		return ""
 	}

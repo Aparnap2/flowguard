@@ -147,6 +147,7 @@ h2 { font-size: 1.05rem; margin: 0 0 1rem; letter-spacing: -.01em; }
 .pill-ok { background: rgba(52, 211, 153, .12); color: var(--accent); border: 1px solid rgba(52, 211, 153, .3); }
 .pill-off { background: rgba(139, 155, 180, .1); color: var(--muted); border: 1px solid var(--border); }
 .pill-warn { background: rgba(251, 191, 36, .12); color: #fbbf24; border: 1px solid rgba(251, 191, 36, .3); }
+.pill-bad { background: rgba(248, 113, 113, .14); color: var(--danger); border: 1px solid rgba(248, 113, 113, .35); }
 .page-actions { display: flex; gap: .5rem; align-items: center; }
 .empty { padding: 1.5rem 0; text-align: center; }
 .empty p { margin: .25rem 0; }
@@ -165,7 +166,7 @@ form.inline { display: inline; margin: 0; }
 
 .field { display: flex; flex-direction: column; gap: .35rem; margin-bottom: .9rem; }
 .field label { font-size: .82rem; color: var(--muted); }
-.field input, .field select {
+.field input, .field select, .field textarea {
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--text);
@@ -174,10 +175,27 @@ form.inline { display: inline; margin: 0; }
   font: inherit;
   width: 100%;
 }
-.field input:focus, .field select:focus {
+.field textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .85em;
+  line-height: 1.45;
+  resize: vertical;
+}
+.field input:focus, .field select:focus, .field textarea:focus {
   outline: none;
   border-color: var(--accent-strong);
   box-shadow: 0 0 0 3px rgba(16, 185, 129, .18);
+}
+.code-block {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: .85rem;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .82rem;
+  line-height: 1.45;
+  margin: 0;
 }
 
 .form-grid {

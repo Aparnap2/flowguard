@@ -1,0 +1,132 @@
+package webui
+
+import "strconv"
+
+templ ContractDetailPage(data ContractDetailData) {
+	@layout(data.BaseData) {
+		<div class="page-head">
+			<div>
+				<h1>{ data.Contract.Name }</h1>
+				if data.Contract.Description != "" {
+					<p class="muted">{ data.Contract.Description }</p>
+				}
+			</div>
+			<div class="page-actions">
+				<span class="tag mono">v{ strconv.Itoa(data.Contract.LatestVersion) }</span>
+				if data.Contract.WorkflowID != "" {
+					<span class="tag mono">wf:{ data.Contract.WorkflowID }</span>
+				}
+				<a class="btn btn-ghost" href="/contracts">All contracts</a>
+			</div>
+		</div>
+
+		<div class="grid">
+			<section class="card">
+				<h2>Test Lab runner</h2>
+				if data.CanWrite {
+					<form method="post" action={ templ.URL("/contracts/" + data.Contract.ID + "/run") }>
+						<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+						<div class="field">
+							<label for="run-output">Output sample (JSON, required)</label>
+							<textarea id="run-output" name="output_json" rows="8" required placeholder={ `{"invoice_id":"INV-1042","total":250.00}` }>{ data.FormOutput }</textarea>
+						</div>
+						<div class="field">
+							<label for="run-input">Input sample (JSON, optional)</label>
+							<textarea id="run-input" name="input_json" rows="4" placeholder={ `{"customer_id":"cust_1"}` }>{ data.FormInput }</textarea>
+						</div>
+						<button class="btn btn-primary" type="submit">Run contract</button>
+					</form>
+				} else {
+					<p class="muted">Viewer accounts have read-only access and cannot run contracts.</p>
+				}
+			</section>
+
+			<section class="card">
+				<h2>Contract editor</h2>
+				if data.CanWrite {
+					<form method="post" action={ templ.URL("/contracts/" + data.Contract.ID + "/update") }>
+						<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+						<div class="form-grid">
+							<div class="field">
+								<label for="edit-name">Name</label>
+								<input id="edit-name" name="name" type="text" required maxlength="120" value={ data.FormName }/>
+							</div>
+							<div class="field">
+								<label for="edit-wf-id">Workflow ID (optional)</label>
+								<input id="edit-wf-id" name="workflow_external_id" type="text" maxlength="120" value={ data.FormWfID }/>
+							</div>
+						</div>
+						<div class="field">
+							<label for="edit-desc">Description</label>
+							<input id="edit-desc" name="description" type="text" maxlength="1000" value={ data.FormDesc }/>
+						</div>
+						<div class="field">
+							<label for="edit-rules">Rules JSON (saving publishes v{ strconv.Itoa(data.Contract.LatestVersion + 1) })</label>
+							<textarea id="edit-rules" name="rules_json" rows="10" required>{ data.FormRules }</textarea>
+						</div>
+						<button class="btn btn-primary" type="submit">Save new version</button>
+					</form>
+				} else {
+					<pre class="code-block">{ data.RulesJSON }</pre>
+				}
+			</section>
+		</div>
+
+		<section class="card stack">
+			<div class="card-head">
+				<h2>Recent runs</h2>
+				<span class="muted small">{ strconv.Itoa(len(data.Runs)) } shown</span>
+			</div>
+			if len(data.Runs) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Run</th><th>Version</th><th>Status</th><th>Summary</th><th>When</th><th></th></tr>
+					</thead>
+					<tbody>
+						for _, r := range data.Runs {
+							<tr>
+								<td class="mono"><a href={ templ.URL("/contracts/" + data.Contract.ID + "/runs/" + r.ID) }>{ r.ID[:8] }</a></td>
+								<td class="mono">v{ strconv.Itoa(r.Version) }</td>
+								<td>
+									<span class={ "pill " + r.StatusClass }>{ r.StatusLabel }</span>
+									if r.Regression {
+										<span class="pill pill-bad">regression</span>
+									}
+								</td>
+								<td>{ r.Summary }</td>
+								<td class="mono muted">{ r.CreatedAt }</td>
+								<td class="right"><a class="btn btn-ghost" href={ templ.URL("/contracts/" + data.Contract.ID + "/runs/" + r.ID) }>Inspect</a></td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty">
+					<p>No runs recorded yet.</p>
+					<p class="muted small">Paste an output JSON sample in the Test Lab runner to evaluate this contract.</p>
+				</div>
+			}
+		</section>
+
+		<section class="card stack">
+			<div class="card-head">
+				<h2>Version history</h2>
+				<span class="muted small">{ strconv.Itoa(len(data.Versions)) } versions</span>
+			</div>
+			<table class="table">
+				<thead>
+					<tr><th>Version</th><th>Content hash</th><th>Created</th></tr>
+				</thead>
+				<tbody>
+					for _, v := range data.Versions {
+						<tr>
+							<td class="mono">v{ strconv.Itoa(v.Version) }</td>
+							<td class="mono muted">{ v.ContentHash }</td>
+							<td class="mono muted">{ v.CreatedAt }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</section>
+	}
+}

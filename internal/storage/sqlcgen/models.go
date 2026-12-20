@@ -23,6 +23,53 @@ type AuditEvent struct {
 	RequestID   string
 }
 
+type Contract struct {
+	ID                 uuid.UUID
+	Name               string
+	Description        string
+	WorkflowExternalID string
+	LatestVersion      int32
+	CreatedBy          *uuid.UUID
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}
+
+type ContractRun struct {
+	ID                 uuid.UUID
+	ContractID         uuid.UUID
+	ContractVersionID  uuid.UUID
+	Passed             bool
+	Regression         bool
+	RegressedFromRunID *uuid.UUID
+	InputSample        []byte
+	OutputSample       []byte
+	Summary            string
+	TriggeredBy        *uuid.UUID
+	CreatedAt          pgtype.Timestamptz
+}
+
+type ContractRunResult struct {
+	ID        uuid.UUID
+	RunID     uuid.UUID
+	RuleID    string
+	RuleKind  string
+	Evaluator string
+	Passed    bool
+	Message   string
+	Details   []byte
+	Position  int32
+}
+
+type ContractVersion struct {
+	ID          uuid.UUID
+	ContractID  uuid.UUID
+	Version     int32
+	Rules       []byte
+	ContentHash string
+	CreatedBy   *uuid.UUID
+	CreatedAt   pgtype.Timestamptz
+}
+
 type N8nExecution struct {
 	ID                 uuid.UUID
 	InstanceID         uuid.UUID
