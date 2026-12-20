@@ -21,10 +21,11 @@ work is delegated only across disjoint file ownership.
 | `make fmt-check` / `go vet ./...` / `golangci-lint run` | PASS — 0 issues (golangci-lint v2.16.0) |
 | PostgreSQL integration tests | PASS before templ migration; rerun required after migration (`make test-integration`) |
 | Compose smoke (`make up`) | PASS — image rebuilt, app healthy, `/healthz` 200, `/readyz` 200, `/metrics`, login 303 → dashboard/users/settings/partial verified |
-| n8n integration spike | IN PROGRESS — existing `flowbench` stack running: `n8nio/n8n:3.4.3`, Postgres + Redis queue mode, `http://127.0.0.1:5678`; scoped public API key created and delegated to debugger subagent |
+| n8n integration spike | DONE (2026-12-20) — `n8nio/n8n:3.4.3` at `http://127.0.0.1:5678`; report `/tmp/opencode/m2_n8n_spike.md`: `X-N8N-API-KEY` auth, `{"data","nextCursor"}` envelopes, per-resource cursor formats, status enum, no push API (polling only), no rate-limit headers observed, tags need extra scopes |
+| n8n code (M2) | client + SSRF guard + AES-256-GCM secret box + instances/workflows/executions persistence + sync service implemented with unit tests; web UI wiring pending |
 | Local `.env` | exists, ignored, mode 0600; secrets never committed or printed |
-| Git | repo initialised, remote `origin` configured, no commits yet |
-| OpenSpec | `openspec validate add-foundation-m1 --strict` previously clean; update for Go-only/templ pending |
+| Git | `main` pushed (d80b3eb); M2 work on `feat/m2-n8n-integration` (pushed) |
+| OpenSpec | `openspec validate add-foundation-m1 --strict` previously clean; still contains Python/html-template wording → alignment pending |
 
 ## Master Execution Checklist
 
@@ -68,26 +69,26 @@ work is delegated only across disjoint file ownership.
 
 ### 3. n8n integration
 
-- [ ] Identify supported n8n versions
-- [ ] Connect to an n8n instance using supported authentication
-- [ ] Store credentials securely
-- [ ] Test connection and display connection status
-- [ ] Discover workflows through the supported public API
-- [ ] Retrieve workflow metadata
-- [ ] Retrieve execution metadata
-- [ ] Handle pagination
-- [ ] Handle API rate limits
-- [ ] Handle authentication failures
-- [ ] Handle unavailable n8n instances
-- [ ] Handle API version incompatibilities
-- [ ] Track workflow identity and version/change information where supported
-- [ ] Identify available execution lifecycle events and webhook options
-- [ ] Define polling versus event-driven ingestion
+- [x] Identify supported n8n versions (verified against `n8nio/n8n:3.4.3`; compatibility matrix still to publish)
+- [x] Connect to an n8n instance using supported authentication (client sends `X-N8N-API-KEY`; spike verified against real n8n)
+- [x] Store credentials securely (AES-256-GCM, AAD-bound to instance ID, unit + PostgreSQL tests)
+- [ ] Test connection and display connection status (service implemented; UI pending)
+- [x] Discover workflows through the supported public API (client + sync service, paginated)
+- [x] Retrieve workflow metadata (name, active, version IDs, trigger count, timestamps)
+- [x] Retrieve execution metadata (status, mode, timestamps, retry links, workflow version)
+- [x] Handle pagination (opaque cursors; page cap fails loudly)
+- [x] Handle API rate limits (Retry-After honoured up to a cap; 429 is retried)
+- [x] Handle authentication failures (classified `auth_failed`)
+- [x] Handle unavailable n8n instances (classified `unreachable`)
+- [x] Handle API version incompatibilities (404/400 classified `incompatible`)
+- [x] Track workflow identity and version/change information where supported (`activeVersionId`, `versionId`)
+- [x] Identify available execution lifecycle events and webhook options (public API has no push subscription; poll executions)
+- [x] Define polling versus event-driven ingestion (polling-first by decision; see `docs/RESEARCH.md`)
 - [x] Avoid relying on private editor APIs (ADR-0005; product/design constraint)
 - [x] Avoid direct access to n8n's internal database (ADR-0005; product/design constraint)
-- [ ] Document required n8n permissions
+- [ ] Document required n8n permissions (scopes observed in spike; docs pending)
 - [ ] Document Docker networking requirements
-- [ ] Test against a real local n8n instance (spike running against n8n 3.4.3)
+- [x] Test against a real local n8n instance (read-only spike on n8n 3.4.3; write-side endpoints untested)
 
 ### 4. Core domain model
 
@@ -221,14 +222,14 @@ action even if the response was lost.
 
 - [x] Define threat model (`docs/THREAT_MODEL.md`)
 - [x] Define authentication and authorization (`docs/SECURITY.md`, implemented)
-- [ ] Protect n8n API credentials (M2 pending)
-- [ ] Encrypt sensitive credentials at rest (config key exists; M2 encryption pending)
-- [x] Avoid logging secrets (implemented auth logging; review ongoing)
-- [ ] Redact sensitive payload fields (M2 evidence pipeline pending)
-- [x] Minimize stored execution data (metadata-first policy in ADR-0008; pipeline pending)
+- [x] Protect n8n API credentials (AES-256-GCM at rest, never logged or rendered)
+- [x] Encrypt sensitive credentials at rest (key from `FLOWGUARD_ENCRYPTION_KEY`; AAD-bound)
+- [x] Avoid logging secrets (implemented auth logging; n8n client errors contain no key)
+- [ ] Redact sensitive payload fields (M2 evidence pipeline pending; FlowGuard only fetches metadata)
+- [x] Minimize stored execution data (metadata-first policy in ADR-0008; only metadata columns stored)
 - [ ] Define data retention and deletion (documented in `docs/DATA_MODEL.md`; enforcement jobs pending)
 - [x] Validate all incoming data (form validation, config validation; expand with M2 JSON schemas)
-- [ ] Protect against SSRF (M2 n8n client pending)
+- [x] Protect against SSRF (resolve-then-dial guard rejects metadata/link-local/multicast; allows self-hosted private/loopback)
 - [x] Protect against SQL injection (parameterized pgx/sqlc)
 - [x] Protect against CSRF (signed double-submit tokens, tests)
 - [x] Protect against XSS (templ contextual escaping, CSP)
@@ -249,7 +250,7 @@ action even if the response was lost.
 - [x] Repository/database integration tests (`internal/storage/store_integration_test.go`)
 - [x] API handler tests using `httptest` (`internal/web/web_test.go`)
 - [ ] Background job tests (M2 River pending)
-- [ ] n8n integration tests (M2 pending; spike first)
+- [x] n8n integration tests (`internal/n8n` httptest suites + real read-only spike; live end-to-end run pending)
 - [x] Migration tests (`store_integration_test.go`)
 - [x] Authentication tests (`internal/auth`, `internal/web`)
 - [x] Authorization tests (`internal/web`, role matrix)
@@ -477,10 +478,19 @@ tracker, not a claim of readiness.
 
 ## Parallel workstreams (disjoint file ownership)
 
-| Stream | Owner | Files | Task |
+| Stream | Owner | Files | Status |
 | --- | --- | --- | --- |
-| n8n API spike | debugger subagent (running) | `/tmp/opencode/m2_n8n_spike.md` only | Verify public API endpoints against n8n 3.4.3; report fields, pagination, statuses, errors |
-| Docs + diagrams | delegated docs writer | `README.md`, `docs/getting-started/**`, `docs/guides/**`, `docs/architecture/**`, `docs/operations/**`, `docs/diagrams/**`, `docs/decisions/**` | Restructure requested docs tree, remove Python references, Templ + Go evaluator, Mermaid diagrams |
-| OpenSpec alignment | delegated spec engineer | `openspec/**` | Update project/design/tasks/spec for Go-only, templ, evaluator |
-| Core code + M2 | main agent (after spike) | `cmd/**`, `internal/**`, `migrations/**`, `web/**`, `deploy/**`, `.github/**`, `Makefile`, `go.mod` | Rerun gates, commit baseline, implement n8n client + River ingest |
-| Visual proof | later delegated UI/test agent | `scripts/capture*`, `docs/screenshots/**`, `docs/demo/**` | Capture six assets from running app; record demo + captions |
+| n8n API spike | debugger subagent | `/tmp/opencode/m2_n8n_spike.md` only | ✅ DONE — report written, key never printed |
+| Docs + diagrams | delegated docs writer → **main agent** | `README.md`, `docs/**` | ⏸ PAUSED (subagent hit usage limit); improved drafts preserved in `/tmp/opencode/docs-draft`; committed docs tree is still flat `docs/*.md` + `docs/ADR` |
+| OpenSpec alignment | delegated spec engineer → **main agent** | `openspec/**` | ⏸ NOT DONE — still references Python/html-template |
+| Core code + M2 | main agent | `cmd/**`, `internal/**`, `migrations/**`, `web/**`, `deploy/**`, `.github/**`, `Makefile`, `go.mod` | 🔄 IN PROGRESS — n8n client/secret/storage/service done; web UI + River + live run pending |
+| Visual proof | later delegated UI/test agent | `scripts/capture*`, `docs/screenshots/**`, `docs/demo/**` | ⏳ TODO |
+
+## M2 remaining (next iterations, in order)
+
+1. Web UI for n8n instances: list, register form, connection test, sync now, detail page (workflow inventory + executions), empty/loading/error states, role-gated actions; wire `n8n.Service` into `web.Deps` and `cmd/flowguard/serve.go`.
+2. Live read-only run against the running n8n 3.4.3 instance using the scoped key in `/tmp/opencode/n8n_api_key` (never print it); verify stored workflows/executions match the spike counts.
+3. River background polling jobs (durable enqueue, bounded retries) replacing any ad-hoc ticker.
+4. Three permanent fixture workflows A/B/C in n8n (healthy pass, failure + recovery, silent business failure) and their contracts.
+5. Docs: n8n permissions/scopes, Docker networking, connect guide; finish requested docs tree from the draft; OpenSpec alignment; screenshots/demo.
+6. CI templ drift check added to `.github/workflows/ci.yml` (golangci-lint pinned to v2.16.0); verify the first remote CI run after pushing.
