@@ -23,7 +23,7 @@ func TestN8NInstanceLifecycle(t *testing.T) {
 		t.Fatalf("create user: %v", err)
 	}
 	inst, err := store.CreateInstance(ctx, CreateInstanceParams{
-		Name: "local n8n", BaseURL: "http://127.0.0.1:5678",
+		ID: uuid.New(), Name: "local n8n", BaseURL: "http://127.0.0.1:5678",
 		APIKeyCiphertext: []byte("ciphertext"), Status: domain.InstanceStatusPending,
 		CreatedBy: &owner.ID,
 		Audit:     domain.AuditEvent{ActorUserID: &owner.ID, Action: "n8n.instance.created"},
@@ -44,7 +44,7 @@ func TestN8NInstanceLifecycle(t *testing.T) {
 
 	// Base URL is unique per instance.
 	if _, err := store.CreateInstance(ctx, CreateInstanceParams{
-		Name: "dup", BaseURL: "http://127.0.0.1:5678", APIKeyCiphertext: []byte("x"),
+		ID: uuid.New(), Name: "dup", BaseURL: "http://127.0.0.1:5678", APIKeyCiphertext: []byte("x"),
 		Status: domain.InstanceStatusPending, Audit: domain.AuditEvent{Action: "n8n.instance.created"},
 	}); err == nil {
 		t.Fatal("duplicate base URL accepted")
@@ -78,7 +78,7 @@ func TestN8NSyncSnapshot(t *testing.T) {
 	store, ctx := integrationStore(t)
 
 	inst, err := store.CreateInstance(ctx, CreateInstanceParams{
-		Name: "sync", BaseURL: "http://127.0.0.1:5678", APIKeyCiphertext: []byte("x"),
+		ID: uuid.New(), Name: "sync", BaseURL: "http://127.0.0.1:5678", APIKeyCiphertext: []byte("x"),
 		Status: domain.InstanceStatusConnected,
 		Audit:  domain.AuditEvent{Action: "n8n.instance.created"},
 	})
@@ -181,7 +181,7 @@ func TestN8NSyncSnapshot(t *testing.T) {
 func TestN8NInstanceRequiresValidStatus(t *testing.T) {
 	store, ctx := integrationStore(t)
 	inst, err := store.CreateInstance(ctx, CreateInstanceParams{
-		Name: "x", BaseURL: "http://127.0.0.1:5678", APIKeyCiphertext: []byte("x"),
+		ID: uuid.New(), Name: "x", BaseURL: "http://127.0.0.1:5678", APIKeyCiphertext: []byte("x"),
 		Status: domain.InstanceStatusPending, Audit: domain.AuditEvent{Action: "n8n.instance.created"},
 	})
 	if err != nil {
