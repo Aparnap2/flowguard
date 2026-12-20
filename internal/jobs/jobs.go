@@ -48,8 +48,13 @@ type SyncAllArgs struct{}
 func (SyncAllArgs) Kind() string { return "n8n.sync_all" }
 
 // InsertOpts bounds retries for the fan-out job.
+//
+// Deliberately no UniqueOpts: River's default unique states include
+// "completed", so a unique periodic job would block every later periodic run
+// once the first one completes. Duplicate fan-out runs are harmless because
+// each instance sync is an idempotent upsert.
 func (SyncAllArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{MaxAttempts: 3, UniqueOpts: river.UniqueOpts{ByArgs: true}}
+	return river.InsertOpts{MaxAttempts: 3}
 }
 
 // Syncer is the n8n service surface workers need.

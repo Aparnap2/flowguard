@@ -99,6 +99,11 @@ func TestArgsKindsAndRetryCaps(t *testing.T) {
 	if got := (SyncAllArgs{}).InsertOpts().MaxAttempts; got != 3 {
 		t.Fatalf("sync-all max attempts = %d", got)
 	}
+	// A unique periodic job is never inserted again after the first run
+	// completes, because River's default unique states include completed.
+	if opts := (SyncAllArgs{}).InsertOpts(); opts.UniqueOpts.ByArgs || opts.UniqueOpts.ByQueue || len(opts.UniqueOpts.ByState) > 0 {
+		t.Fatalf("sync-all must not be unique: %+v", opts.UniqueOpts)
+	}
 }
 
 func TestNewValidatesInputs(t *testing.T) {
