@@ -53,7 +53,8 @@ work is delegated only across disjoint file ownership.
 - [x] PostgreSQL persistence (`migrations/0001_init.sql`)
 - [x] pgx + sqlc database access (`internal/storage`, `sqlc.yaml`)
 - [x] Goose database migrations (embedded, advisory lock)
-- [ ] River for background jobs (planned M2; not yet implemented)
+- [x] River for background jobs (`internal/jobs`: periodic fan-out sync every minute, per-instance and fan-out workers, River migrations applied at startup, graceful start/stop)
+- [x] Job retry and failure-state policy (MaxAttempts 3, 3-minute job timeout, idempotent upsert workers; dead-letter inspection pending)
 - [x] Structured logging using `slog` (`internal/observability`)
 - [x] Configuration through environment variables (`internal/config`)
 - [x] Health and readiness endpoints (`/healthz`, `/readyz`)
@@ -285,7 +286,7 @@ _Design principle: FlowGuard must stay safe, observable, recoverable and predict
 - [ ] Unit tests for replay-safety classification (pending)
 - [x] Repository/database integration tests (`internal/storage/store_integration_test.go`)
 - [x] API handler tests using `httptest` (`internal/web/web_test.go`)
-- [ ] Background job tests (M2 River pending)
+- [x] Background job tests (`internal/jobs`: worker unit tests + River start/insert/work/stop integration test; kill-restart test pending)
 - [x] n8n integration tests (`internal/n8n` httptest suites + real read-only spike; live end-to-end run pending)
 - [x] Migration tests (`store_integration_test.go`)
 - [x] Authentication tests (`internal/auth`, `internal/web`)
@@ -524,9 +525,10 @@ tracker, not a claim of readiness.
 
 ## M2 remaining (next iterations, in order)
 
-1. Web UI for n8n instances: list, register form, connection test, sync now, detail page (workflow inventory + executions), empty/loading/error states, role-gated actions; wire `n8n.Service` into `web.Deps` and `cmd/flowguard/serve.go`.
-2. Live read-only run against the running n8n 3.4.3 instance using the scoped key in `/tmp/opencode/n8n_api_key` (never print it); verify stored workflows/executions match the spike counts.
-3. River background polling jobs (durable enqueue, bounded retries) replacing any ad-hoc ticker.
+1. Web UI for n8n instances: list, register form, connection test, sync now, detail page (workflow inventory + executions), empty/loading/error states, role-gated actions; wire `n8n.Service` into `web.Deps` and `cmd/flowguard/serve.go`. *(Done: pages + routes + wiring; live smoke passed. Remaining: HTMX partials/loading states and a11y pass.)*
+2. Live read-only run against the running n8n 3.4.3 instance using the scoped key in `/tmp/opencode/n8n_api_key` (never print it); verify stored workflows/executions match the spike counts. *(Partial: connected, 6 workflows stored. Execution ingestion blocked: the flowbench n8n runs `EXECUTIONS_DATA_SAVE_ON_SUCCESS=none`, so successful executions are soft-deleted and hidden from the public API. Needs a temporary runtime override `EXECUTIONS_DATA_SAVE_ON_SUCCESS=all` (no edits to the flowbench repo) or an error-mode fixture.)*
+3. River background polling jobs (durable enqueue, bounded retries) replacing any ad-hoc ticker. *(Done in `internal/jobs`; wire into serve.go already done. Remaining: expose queue depth/failed-job metrics.)*
 4. Three permanent fixture workflows A/B/C in n8n (healthy pass, failure + recovery, silent business failure) and their contracts.
 5. Docs: n8n permissions/scopes, Docker networking, connect guide; finish requested docs tree from the draft; OpenSpec alignment; screenshots/demo.
 6. CI templ drift check added to `.github/workflows/ci.yml` (golangci-lint pinned to v2.16.0); verify the first remote CI run after pushing.
+7. Failure readiness follow-ups from `docs/FMEA.md`: API-key rotation path, 429 status classification, shared circuit-breaker state across requests, retention/cleanup, failure-injection tests T01–T22.

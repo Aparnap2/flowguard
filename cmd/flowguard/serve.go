@@ -12,6 +12,7 @@ import (
 
 	"github.com/Aparnap2/flowguard/internal/auth"
 	"github.com/Aparnap2/flowguard/internal/config"
+	"github.com/Aparnap2/flowguard/internal/jobs"
 	"github.com/Aparnap2/flowguard/internal/n8n"
 	"github.com/Aparnap2/flowguard/internal/observability"
 	"github.com/Aparnap2/flowguard/internal/secret"
@@ -39,6 +40,8 @@ func runServe(_ []string) error {
 		if err := store.Migrate(ctx); err != nil {
 			return err
 		}
+	} else if err := store.CheckSchemaVersion(ctx); err != nil {
+		return err
 	}
 
 	authService := auth.NewService(store, cfg.Auth.SessionSecret, auth.SessionConfig{
@@ -72,6 +75,21 @@ func runServe(_ []string) error {
 	if err != nil {
 		return err
 	}
+
+	jobClient, err := jobs.New(ctx, store.Pool(), n8nService, logger, jobs.Config{RunOnStart: true})
+	if err != nil {
+		return err
+	}
+	if err := jobClient.Start(ctx); err != nil {
+		return err
+	}
+	defer func() {
+		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := jobClient.Stop(stopCtx); err != nil {
+			logger.Warn("stop background jobs", "error", err)
+		}
+	}()
 
 	server, err := web.NewServer(web.Deps{
 		Config:  cfg,

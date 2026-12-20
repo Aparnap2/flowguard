@@ -35,4 +35,4 @@ fi
 
 export FLOWGUARD_TEST_DATABASE_URL="postgres://postgres:flowguard_it@127.0.0.1:${PORT}/flowguard_test?sslmode=disable"
 echo "→ running integration tests"
-go test -tags=integration -race -count=1 ./internal/storage ./internal/web
+go test -tags=integration -race -count=1 ./internal/storage ./internal/web ./internal/jobs
