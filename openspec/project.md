@@ -27,7 +27,7 @@ working correctly.** Execution success is not business success.
 | DB driver    | `github.com/jackc/pgx/v5` (`pgxpool`)                      |
 | SQL          | `sqlc` (typed queries, no ORM)                             |
 | Migrations   | `goose` (embedded SQL, versioned)                          |
-| Jobs         | River (PostgreSQL-backed; planned for Milestone 2)         |
+| Jobs         | River (PostgreSQL-backed; implemented in Milestone 2 under `internal/jobs`) |
 | Logging      | `log/slog` (JSON in production)                            |
 | Telemetry    | OpenTelemetry (planned for Milestone 4)                    |
 | Evaluator    | Go `internal/evaluator`: deterministic in-process `schema`, `exact`, `regex` and `business_rule` evaluators (JSON Schema via `santhosh-tekuri/jsonschema/v6`); optional LLM-as-judge behind a `Judge` interface, off by default and never required |

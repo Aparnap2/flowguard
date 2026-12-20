@@ -30,7 +30,7 @@ idempotent processing, evidence retention) have nowhere to live.
 
 - Affected specs: `foundation` (new capability).
 - Affected code: `cmd/flowguard`,
-  `internal/{config,observability,storage,auth,audit,web}`, `web/templates/*.templ`
+  `internal/{config,observability,storage,auth,domain,web}`, `web/templates/*.templ`
   (plus committed generated `*_templ.go`), `web/static`, `deploy/`, `migrations/`.
 - No external API changes yet (n8n integration is Milestone 2).
 
