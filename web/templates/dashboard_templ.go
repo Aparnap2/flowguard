@@ -38,7 +38,7 @@ func DashboardPage(data DashboardData) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"page-head\"><div><h1>Overview</h1><p class=\"muted\">Foundation health. n8n integration arrives in Milestone 2.</p></div></div><div class=\"grid\"><section class=\"card\" id=\"system-status\" hx-get=\"/partials/status\" hx-trigger=\"load, every 15s\" hx-swap=\"innerHTML\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"page-head\"><div><h1>Overview</h1><p class=\"muted\">Platform health, connected n8n instances and recent operator activity.</p></div></div><div class=\"grid\"><section class=\"card\" id=\"system-status\" hx-get=\"/partials/status\" hx-trigger=\"load, every 15s\" hx-swap=\"innerHTML\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
