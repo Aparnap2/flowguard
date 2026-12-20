@@ -6,6 +6,9 @@ RETURNING *;
 -- name: GetContract :one
 SELECT * FROM contracts WHERE id = $1;
 
+-- name: GetContractForUpdate :one
+SELECT * FROM contracts WHERE id = $1 FOR UPDATE;
+
 -- name: ListContracts :many
 SELECT * FROM contracts ORDER BY updated_at DESC, created_at DESC;
 
@@ -67,15 +70,15 @@ SELECT r.*, v.version AS contract_version
 FROM contract_runs r
 JOIN contract_versions v ON v.id = r.contract_version_id
 WHERE r.contract_id = $1
-ORDER BY r.created_at DESC
+ORDER BY r.created_at DESC, r.id DESC
 LIMIT $2;
 
 -- name: GetLastPassingContractRun :one
 SELECT r.*, v.version AS contract_version
 FROM contract_runs r
 JOIN contract_versions v ON v.id = r.contract_version_id
-WHERE r.contract_id = $1 AND r.passed = true
-ORDER BY r.created_at DESC
+WHERE r.contract_id = $1 AND r.contract_version_id = $2 AND r.passed = true
+ORDER BY r.created_at DESC, r.id DESC
 LIMIT 1;
 
 -- name: ListContractRunResults :many

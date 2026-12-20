@@ -23,6 +23,12 @@ import (
 	"github.com/Aparnap2/flowguard/internal/storage"
 )
 
+// Validation bounds protecting the evaluator and PostgreSQL from oversized inputs.
+const (
+	MaxRulesBytes  = 256 << 10 // 256 KiB
+	MaxSampleBytes = 1 << 20   // 1 MiB
+)
+
 // Validation errors returned by the contract service.
 var (
 	ErrInvalidName   = errors.New("contract name is required and must be at most 120 characters")
@@ -42,7 +48,7 @@ type Store interface {
 	CreateContractRun(ctx context.Context, p storage.CreateContractRunParams) (domain.ContractRun, error)
 	GetContractRun(ctx context.Context, id uuid.UUID) (domain.ContractRun, error)
 	ListContractRuns(ctx context.Context, contractID uuid.UUID, limit int) ([]domain.ContractRun, error)
-	GetLastPassingContractRun(ctx context.Context, contractID uuid.UUID) (domain.ContractRun, error)
+	GetLastPassingContractRun(ctx context.Context, contractID, versionID uuid.UUID) (domain.ContractRun, error)
 }
 
 // Actor identifies the operator triggering a contract mutation or run.
@@ -268,6 +274,9 @@ func (s *Service) Run(ctx context.Context, actor Actor, contractID uuid.UUID, in
 	if err := json.Unmarshal(version.Rules, &rules); err != nil {
 		return domain.ContractRun{}, fmt.Errorf("%w: decode stored rules: %w", ErrInvalidRules, err)
 	}
+	if len(rules) == 0 {
+		return domain.ContractRun{}, fmt.Errorf("%w: stored contract version has no rules", ErrInvalidRules)
+	}
 
 	results := make([]domain.ContractRunResult, 0, len(rules))
 	passedCount := 0
@@ -311,18 +320,22 @@ func (s *Service) Run(ctx context.Context, actor Actor, contractID uuid.UUID, in
 		})
 	}
 
+	// Regression policy: a run is a regression when overall evaluation fails
+	// and a previous overall-passing run exists for the exact same immutable
+	// contract_version_id. Changing rules creates a new version, so failures
+	// under new rules are never misreported as regressions against old rules.
 	allPassed := len(rules) > 0 && passedCount == len(rules)
 	var regression bool
 	var regressedFrom *uuid.UUID
 	if !allPassed {
-		lastPass, lpErr := s.store.GetLastPassingContractRun(ctx, c.ID)
+		lastPass, lpErr := s.store.GetLastPassingContractRun(ctx, c.ID, version.ID)
 		switch {
 		case lpErr == nil:
 			regression = true
 			id := lastPass.ID
 			regressedFrom = &id
 		case errors.Is(lpErr, storage.ErrNotFound):
-			// No prior passing run; initial failure is not a regression.
+			// No prior passing run for this version; not a regression.
 		default:
 			return domain.ContractRun{}, lpErr
 		}
@@ -368,11 +381,18 @@ func ParseAndValidateRules(raw string) ([]evaluator.Rule, json.RawMessage, strin
 	if trimmed == "" {
 		return nil, nil, "", fmt.Errorf("%w: rules JSON is required", ErrInvalidRules)
 	}
+	if len(trimmed) > MaxRulesBytes {
+		return nil, nil, "", fmt.Errorf("%w: rules JSON exceeds %d bytes", ErrInvalidRules, MaxRulesBytes)
+	}
 	var rules []evaluator.Rule
 	dec := json.NewDecoder(strings.NewReader(trimmed))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&rules); err != nil {
 		return nil, nil, "", fmt.Errorf("%w: %w", ErrInvalidRules, err)
+	}
+	var extra any
+	if err := dec.Decode(&extra); err != io.EOF {
+		return nil, nil, "", fmt.Errorf("%w: unexpected trailing JSON data", ErrInvalidRules)
 	}
 	if len(rules) == 0 {
 		return nil, nil, "", fmt.Errorf("%w: at least one rule is required", ErrInvalidRules)
@@ -482,6 +502,9 @@ func parseJSONSample(raw string, required bool) (any, json.RawMessage, error) {
 			return nil, nil, errors.New("JSON sample is required")
 		}
 		return nil, json.RawMessage("null"), nil
+	}
+	if len(trimmed) > MaxSampleBytes {
+		return nil, nil, fmt.Errorf("JSON sample exceeds %d bytes", MaxSampleBytes)
 	}
 	var v any
 	dec := json.NewDecoder(strings.NewReader(trimmed))

@@ -81,7 +81,7 @@ func (s *Store) UpdateContract(ctx context.Context, p UpdateContractParams) (dom
 	var contract domain.Contract
 	var version domain.ContractVersion
 	err := s.inTx(ctx, func(q *sqlcgen.Queries) error {
-		existing, err := q.GetContract(ctx, p.ContractID)
+		existing, err := q.GetContractForUpdate(ctx, p.ContractID)
 		if err != nil {
 			return mapErr(err)
 		}
@@ -351,10 +351,15 @@ func (s *Store) ListContractRuns(ctx context.Context, contractID uuid.UUID, limi
 	return out, nil
 }
 
-// GetLastPassingContractRun returns the most recent passing run for a contract,
-// or ErrNotFound if no passing run exists yet.
-func (s *Store) GetLastPassingContractRun(ctx context.Context, contractID uuid.UUID) (domain.ContractRun, error) {
-	row, err := s.q.GetLastPassingContractRun(ctx, contractID)
+// GetLastPassingContractRun returns the most recent passing run for a specific
+// contract version, or ErrNotFound if no passing run exists for that version.
+// Scoping to versionID ensures contract edits never produce misleading
+// regressions against a different rule set.
+func (s *Store) GetLastPassingContractRun(ctx context.Context, contractID, versionID uuid.UUID) (domain.ContractRun, error) {
+	row, err := s.q.GetLastPassingContractRun(ctx, sqlcgen.GetLastPassingContractRunParams{
+		ContractID:        contractID,
+		ContractVersionID: versionID,
+	})
 	if err != nil {
 		return domain.ContractRun{}, mapErr(err)
 	}

@@ -194,12 +194,12 @@ func (f *fakeStore) ListContractRuns(_ context.Context, contractID uuid.UUID, li
 	return out, nil
 }
 
-func (f *fakeStore) GetLastPassingContractRun(_ context.Context, contractID uuid.UUID) (domain.ContractRun, error) {
+func (f *fakeStore) GetLastPassingContractRun(_ context.Context, contractID, versionID uuid.UUID) (domain.ContractRun, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, id := range f.runsOrder {
 		r := f.runs[id]
-		if r.ContractID == contractID && r.Passed {
+		if r.ContractID == contractID && r.ContractVersionID == versionID && r.Passed {
 			return r, nil
 		}
 	}
@@ -248,6 +248,8 @@ func TestParseAndValidateRules(t *testing.T) {
 		{"invalid regex", `[{"id":"a","kind":"regex","pattern":"["}]`},
 		{"bad business op", `[{"id":"a","kind":"business_rule","conditions":[{"path":"x","op":"magic"}]}]`},
 		{"empty llm prompt", `[{"id":"a","kind":"llm_judge"}]`},
+		{"trailing garbage", `[{"id":"a","kind":"exact","expected":1}] extra`},
+		{"oversized rules", `[{"id":"a","kind":"exact","expected":"` + strings.Repeat("x", MaxRulesBytes) + `"}]`},
 	}
 	for _, tc := range invalidCases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -403,5 +405,63 @@ func TestServiceUpdateAndSampleErrors(t *testing.T) {
 	}
 	if !json.Valid(run.OutputSample) || !run.Passed {
 		t.Fatalf("unexpected run: %+v", run)
+	}
+
+	// Oversized sample is rejected before evaluation.
+	huge := `{"data":"` + strings.Repeat("a", MaxSampleBytes) + `"}`
+	if _, err := svc.Run(context.Background(), Actor{}, c.ID, "", huge); !errors.Is(err, ErrInvalidSample) {
+		t.Fatalf("expected ErrInvalidSample for oversized output, got %v", err)
+	}
+}
+
+func TestVersionChangeDoesNotTriggerMisleadingRegression(t *testing.T) {
+	store := newFakeStore()
+	svc, err := NewService(store, testLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := Actor{}
+	c, _, err := svc.Create(context.Background(), actor, CreateInput{
+		Name:      "Versioned contract",
+		RulesJSON: `[{"id":"r1","kind":"exact","expected":{"ok":true}}]`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Passing run on v1.
+	v1Pass, err := svc.Run(context.Background(), actor, c.ID, "", `{"ok":true}`)
+	if err != nil || !v1Pass.Passed {
+		t.Fatalf("v1 pass failed: %+v err=%v", v1Pass, err)
+	}
+
+	// Update to v2 with stricter rule.
+	if _, _, err := svc.Update(context.Background(), actor, UpdateInput{
+		ID:        c.ID,
+		Name:      "Versioned contract",
+		RulesJSON: `[{"id":"r1","kind":"business_rule","conditions":[{"path":"status","op":"eq","value":"verified"}]}]`,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// First run on v2 fails -> must NOT be flagged as regression against v1!
+	v2Fail1, err := svc.Run(context.Background(), actor, c.ID, "", `{"status":"pending"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v2Fail1.Passed || v2Fail1.Regression || v2Fail1.RegressedFromRunID != nil {
+		t.Fatalf("v2 first failure should not regress from v1: %+v", v2Fail1)
+	}
+
+	// Passing run on v2, then failing run on v2 -> DOES regress from v2Pass.
+	v2Pass, err := svc.Run(context.Background(), actor, c.ID, "", `{"status":"verified"}`)
+	if err != nil || !v2Pass.Passed {
+		t.Fatalf("v2 pass failed: %+v err=%v", v2Pass, err)
+	}
+	v2Fail2, err := svc.Run(context.Background(), actor, c.ID, "", `{"status":"failed"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v2Fail2.Passed || !v2Fail2.Regression || v2Fail2.RegressedFromRunID == nil || *v2Fail2.RegressedFromRunID != v2Pass.ID {
+		t.Fatalf("v2 second failure should regress from %s: %+v", v2Pass.ID, v2Fail2)
 	}
 }

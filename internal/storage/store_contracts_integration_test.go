@@ -5,6 +5,7 @@ package storage
 import (
 	"encoding/json"
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -64,12 +65,12 @@ func TestContractsLifecycleAndRegressionPersistence(t *testing.T) {
 		t.Fatalf("list versions = %+v err=%v", versions, err)
 	}
 
-	// No passing run yet.
-	if _, err := store.GetLastPassingContractRun(ctx, c.ID); !errors.Is(err, ErrNotFound) {
+	// No passing run yet for v2.
+	if _, err := store.GetLastPassingContractRun(ctx, c.ID, v2.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected ErrNotFound before any pass, got %v", err)
 	}
 
-	// Persist passing run.
+	// Persist passing run on v2.
 	passRun, err := store.CreateContractRun(ctx, CreateContractRunParams{
 		ID:                uuid.New(),
 		ContractID:        c.ID,
@@ -89,9 +90,13 @@ func TestContractsLifecycleAndRegressionPersistence(t *testing.T) {
 		t.Fatalf("create passing run: %v", err)
 	}
 
-	lastPass, err := store.GetLastPassingContractRun(ctx, c.ID)
+	lastPass, err := store.GetLastPassingContractRun(ctx, c.ID, v2.ID)
 	if err != nil || lastPass.ID != passRun.ID {
 		t.Fatalf("last passing run = %+v err=%v", lastPass, err)
+	}
+	// Passing run on v2 must NOT appear as baseline for v1.
+	if _, err := store.GetLastPassingContractRun(ctx, c.ID, v1.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected ErrNotFound for v1 baseline, got %v", err)
 	}
 
 	// Persist regressed failing run referencing passRun.
@@ -136,5 +141,99 @@ func TestContractsLifecycleAndRegressionPersistence(t *testing.T) {
 	}
 	if _, err := store.GetContract(ctx, c.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected ErrNotFound after delete, got %v", err)
+	}
+}
+
+func TestContractConcurrentUpdatesSerialize(t *testing.T) {
+	store, ctx := integrationStore(t)
+
+	c, _, err := store.CreateContract(ctx, CreateContractParams{
+		ID:          uuid.New(),
+		VersionID:   uuid.New(),
+		Name:        "Concurrent",
+		Rules:       json.RawMessage(`[{"id":"r1","kind":"exact","expected":1}]`),
+		ContentHash: "h1",
+		Audit:       domain.AuditEvent{Action: "contract.created"},
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	const writers = 5
+	var wg sync.WaitGroup
+	errs := make(chan error, writers)
+	for i := range writers {
+		wg.Add(1)
+		go func(n int) {
+			defer wg.Done()
+			_, _, uErr := store.UpdateContract(ctx, UpdateContractParams{
+				ContractID:  c.ID,
+				VersionID:   uuid.New(),
+				Name:        "Concurrent",
+				Rules:       json.RawMessage(`[{"id":"r1","kind":"exact","expected":` + string(rune('1'+n)) + `}]`),
+				ContentHash: "h-concurrent",
+				Audit:       domain.AuditEvent{Action: "contract.updated"},
+			})
+			if uErr != nil {
+				errs <- uErr
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for uErr := range errs {
+		t.Fatalf("concurrent update failed: %v", uErr)
+	}
+
+	got, err := store.GetContract(ctx, c.ID)
+	if err != nil {
+		t.Fatalf("get contract: %v", err)
+	}
+	if got.LatestVersion != 1+writers {
+		t.Fatalf("expected latest_version=%d, got %d", 1+writers, got.LatestVersion)
+	}
+	versions, err := store.ListContractVersions(ctx, c.ID)
+	if err != nil || len(versions) != 1+writers {
+		t.Fatalf("expected %d versions, got %d err=%v", 1+writers, len(versions), err)
+	}
+}
+
+func TestContractTransactionRollbackOnAuditFailure(t *testing.T) {
+	store, ctx := integrationStore(t)
+
+	c, _, err := store.CreateContract(ctx, CreateContractParams{
+		ID:          uuid.New(),
+		VersionID:   uuid.New(),
+		Name:        "Rollback",
+		Rules:       json.RawMessage(`[{"id":"r1","kind":"exact","expected":1}]`),
+		ContentHash: "h1",
+		Audit:       domain.AuditEvent{Action: "contract.created"},
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	missingUser := uuid.New()
+	if _, _, err := store.UpdateContract(ctx, UpdateContractParams{
+		ContractID:  c.ID,
+		VersionID:   uuid.New(),
+		Name:        "ShouldRollback",
+		Rules:       json.RawMessage(`[{"id":"r1","kind":"exact","expected":2}]`),
+		ContentHash: "h2",
+		Audit:       domain.AuditEvent{ActorUserID: &missingUser, Action: "contract.updated"},
+	}); err == nil {
+		t.Fatal("expected FK failure on audit insert")
+	}
+
+	got, err := store.GetContract(ctx, c.ID)
+	if err != nil {
+		t.Fatalf("get contract: %v", err)
+	}
+	if got.LatestVersion != 1 || got.Name != "Rollback" {
+		t.Fatalf("update was not rolled back: %+v", got)
+	}
+	versions, err := store.ListContractVersions(ctx, c.ID)
+	if err != nil || len(versions) != 1 {
+		t.Fatalf("expected 1 version after rollback, got %d err=%v", len(versions), err)
 	}
 }

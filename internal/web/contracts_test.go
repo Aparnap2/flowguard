@@ -131,10 +131,10 @@ func (f *fakeContractStore) ListContractRuns(_ context.Context, contractID domai
 	return out, nil
 }
 
-func (f *fakeContractStore) GetLastPassingContractRun(_ context.Context, contractID domainUUID) (domain.ContractRun, error) {
+func (f *fakeContractStore) GetLastPassingContractRun(_ context.Context, contractID, versionID domainUUID) (domain.ContractRun, error) {
 	for _, id := range f.runOrder {
 		r := f.runs[id]
-		if r.ContractID == contractID && r.Passed {
+		if r.ContractID == contractID && r.ContractVersionID == versionID && r.Passed {
 			return r, nil
 		}
 	}
@@ -260,5 +260,42 @@ func TestContractsWebFlowAndRoleGating(t *testing.T) {
 	resp, body = member.get(runPath, nil)
 	if resp.StatusCode != http.StatusOK || !strings.Contains(body, "regression-banner") || !strings.Contains(body, "fail") {
 		t.Fatalf("expected regression banner on run page, status=%d", resp.StatusCode)
+	}
+
+	// Cross-contract run ID manipulation returns 404.
+	csrf = member.csrfFrom("/contracts")
+	resp, _ = member.post("/contracts", url.Values{
+		"csrf_token": {csrf},
+		"name":       {"Other contract"},
+		"rules_json": {rules},
+	}, nil)
+	otherPath := strings.Split(resp.Header.Get("Location"), "?")[0]
+	runID := runPath[strings.LastIndex(runPath, "/")+1:]
+	resp, _ = member.get(otherPath+"/runs/"+runID, nil)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected 404 on cross-contract run access, got %d", resp.StatusCode)
+	}
+
+	// Viewer cannot call update/run/delete either.
+	viewerCSRF := viewer.csrfFrom(detailPath)
+	for _, endpoint := range []string{detailPath + "/update", detailPath + "/run", detailPath + "/delete"} {
+		resp, _ = viewer.post(endpoint, url.Values{"csrf_token": {viewerCSRF}}, nil)
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("expected 403 for viewer POST %s, got %d", endpoint, resp.StatusCode)
+		}
+	}
+
+	// Missing CSRF rejected on update/run/delete.
+	for _, endpoint := range []string{detailPath + "/update", detailPath + "/run", detailPath + "/delete"} {
+		resp, _ = member.post(endpoint, url.Values{"name": {"x"}, "rules_json": {rules}, "output_json": {`{}`}}, nil)
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("expected 403 without CSRF for POST %s, got %d", endpoint, resp.StatusCode)
+		}
+	}
+
+	// Invalid UUID returns 404.
+	resp, _ = member.get("/contracts/not-a-uuid", nil)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected 404 for malformed contract UUID, got %d", resp.StatusCode)
 	}
 }

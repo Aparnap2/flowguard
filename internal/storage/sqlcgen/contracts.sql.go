@@ -215,6 +215,26 @@ func (q *Queries) GetContract(ctx context.Context, id uuid.UUID) (Contract, erro
 	return i, err
 }
 
+const getContractForUpdate = `-- name: GetContractForUpdate :one
+SELECT id, name, description, workflow_external_id, latest_version, created_by, created_at, updated_at FROM contracts WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetContractForUpdate(ctx context.Context, id uuid.UUID) (Contract, error) {
+	row := q.db.QueryRow(ctx, getContractForUpdate, id)
+	var i Contract
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.WorkflowExternalID,
+		&i.LatestVersion,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getContractRun = `-- name: GetContractRun :one
 SELECT r.id, r.contract_id, r.contract_version_id, r.passed, r.regression, r.regressed_from_run_id, r.input_sample, r.output_sample, r.summary, r.triggered_by, r.created_at, v.version AS contract_version
 FROM contract_runs r
@@ -280,10 +300,15 @@ const getLastPassingContractRun = `-- name: GetLastPassingContractRun :one
 SELECT r.id, r.contract_id, r.contract_version_id, r.passed, r.regression, r.regressed_from_run_id, r.input_sample, r.output_sample, r.summary, r.triggered_by, r.created_at, v.version AS contract_version
 FROM contract_runs r
 JOIN contract_versions v ON v.id = r.contract_version_id
-WHERE r.contract_id = $1 AND r.passed = true
-ORDER BY r.created_at DESC
+WHERE r.contract_id = $1 AND r.contract_version_id = $2 AND r.passed = true
+ORDER BY r.created_at DESC, r.id DESC
 LIMIT 1
 `
+
+type GetLastPassingContractRunParams struct {
+	ContractID        uuid.UUID
+	ContractVersionID uuid.UUID
+}
 
 type GetLastPassingContractRunRow struct {
 	ID                 uuid.UUID
@@ -300,8 +325,8 @@ type GetLastPassingContractRunRow struct {
 	ContractVersion    int32
 }
 
-func (q *Queries) GetLastPassingContractRun(ctx context.Context, contractID uuid.UUID) (GetLastPassingContractRunRow, error) {
-	row := q.db.QueryRow(ctx, getLastPassingContractRun, contractID)
+func (q *Queries) GetLastPassingContractRun(ctx context.Context, arg GetLastPassingContractRunParams) (GetLastPassingContractRunRow, error) {
+	row := q.db.QueryRow(ctx, getLastPassingContractRun, arg.ContractID, arg.ContractVersionID)
 	var i GetLastPassingContractRunRow
 	err := row.Scan(
 		&i.ID,
@@ -383,7 +408,7 @@ SELECT r.id, r.contract_id, r.contract_version_id, r.passed, r.regression, r.reg
 FROM contract_runs r
 JOIN contract_versions v ON v.id = r.contract_version_id
 WHERE r.contract_id = $1
-ORDER BY r.created_at DESC
+ORDER BY r.created_at DESC, r.id DESC
 LIMIT $2
 `
 
