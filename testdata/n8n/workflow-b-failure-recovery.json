@@ -1,0 +1,45 @@
+{
+  "name": "fg-demo-b-failure-recovery",
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fg-demo-failure",
+        "options": {}
+      },
+      "id": "b1000000-0000-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "b1000000-0000-4000-8000-0000000000bb"
+    },
+    {
+      "parameters": {
+        "url": "http://127.0.0.1:9/simulated-api-failure",
+        "options": {}
+      },
+      "id": "b1000000-0000-4000-8000-000000000002",
+      "name": "Call flaky API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 0],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {},
+      "id": "b1000000-0000-4000-8000-000000000003",
+      "name": "Error handler",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [440, 0]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "Call flaky API", "type": "main", "index": 0 }]] },
+    "Call flaky API": { "main": [[{ "node": "Error handler", "type": "main", "index": 0 }]] }
+  }
+}

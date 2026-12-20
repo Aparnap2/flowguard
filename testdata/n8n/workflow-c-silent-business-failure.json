@@ -1,0 +1,46 @@
+{
+  "name": "fg-demo-c-silent-business-failure",
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fg-demo-silent",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "c1000000-0000-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "c1000000-0000-4000-8000-0000000000cc"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Executes successfully but returns a wrong business result:\n// a null invoice id and a negative total.\nconst body = $json.body ?? $json;\nreturn [{ json: { status: 'ok', invoice_id: null, total: -5, currency: 'USD', received_order: body.order_id ?? null } }];"
+      },
+      "id": "c1000000-0000-4000-8000-000000000002",
+      "name": "Looks fine but wrong",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "c1000000-0000-4000-8000-000000000003",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [440, 0]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "Looks fine but wrong", "type": "main", "index": 0 }]] },
+    "Looks fine but wrong": { "main": [[{ "node": "Respond", "type": "main", "index": 0 }]] }
+  }
+}
