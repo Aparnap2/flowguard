@@ -84,7 +84,7 @@ SELECT id, instance_id, external_id, workflow_external_id, status, mode,
        workflow_version_id, first_seen_at, last_seen_at
 FROM n8n_executions
 WHERE instance_id = $1
-ORDER BY id;
+ORDER BY started_at DESC NULLS LAST, external_id DESC;
 
 -- name: ListExecutionsByStatus :many
 SELECT id, instance_id, external_id, workflow_external_id, status, mode,
