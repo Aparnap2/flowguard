@@ -150,5 +150,5 @@ All retention jobs are idempotent and log what they deleted (counts, not rows).
 ## 5. Backup
 
 `pg_dump` (custom format) on a schedule, encrypted at rest, with restore drills.
-See `docs/RECOVERY.md` for RPO/RTO and the drill procedure. A backup is not
+See `docs/guides/recovery.md` for RPO/RTO and the drill procedure. A backup is not
 considered valid until a restore has been verified.

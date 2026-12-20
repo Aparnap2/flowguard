@@ -68,7 +68,7 @@ prevent operators from inspecting already-stored incidents.
 - ✅ Unique constraints for deduplication (sessions, users, n8n resources).
 - ✅ Schema-version guard rejects a database newer than the binary.
 - ⏳ Deadlock/serialization retry policy.
-- ⏳ Migration-failure runbook (partially in `docs/OPERATIONS.md`).
+- ⏳ Migration-failure runbook (partially in `docs/operations/runbook.md`).
 - ⏳ Tests: restart during writes, database restart with active workers,
   disk-full behaviour.
 - ⏳ Backup/restore drill and documented RPO/RTO.
@@ -209,4 +209,4 @@ duplicate business action occurs; the recovery path is documented and can be
 executed safely; the result is verified; the audit trail is complete; and the
 test is automated in CI where practical.
 
-See [`FMEA.md`](FMEA.md) for the per-component failure mode analysis.
+See [`fmea.md`](fmea.md) for the per-component failure mode analysis.

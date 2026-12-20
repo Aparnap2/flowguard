@@ -159,7 +159,7 @@ timeout.
 ## 8. Resource controls
 
 Hard limits exist for concurrency, payload size, request duration, retry
-attempts/time, evaluation duration and memory. Defaults in `docs/OPERATIONS.md`;
+attempts/time, evaluation duration and memory. Defaults in `docs/operations/runbook.md`;
 all configurable via `FLOWGUARD_*` env vars.
 
 ## 9. Portability & deployment

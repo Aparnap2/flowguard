@@ -71,4 +71,4 @@ FlowGuard's integration could weaken it) and the customer's reverse proxy.
 - CSRF tests (missing, wrong, cross-session tokens).
 - SSRF tests with a local HTTP server and blocked address ranges (M2).
 - `govulncheck` and dependency review in CI.
-- Security review checklist in `docs/TEST_STRATEGY.md` §Security.
+- Security review checklist in `docs/test-strategy.md` §Security.

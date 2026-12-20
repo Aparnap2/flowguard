@@ -3,7 +3,7 @@
 _Last updated: 2026-12-20. This is a living document: scores must be revisited
 when webhook ingestion, the business-operation state machine, incidents, alerts
 and the Recovery Assistant are implemented. Companion checklist:
-[`FAILURE_READINESS.md`](FAILURE_READINESS.md)._
+[`reliability.md`](reliability.md)._
 
 ## 1. Scope and method
 

@@ -92,7 +92,7 @@ curl -sf http://localhost:8080/healthz && echo ok
   generates it. Changing it makes stored API keys unreadable (re-enter them).
 - The first start applies embedded migrations and creates the owner only when no
   owner exists.
-- Configuration reference: [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
+- Configuration reference: [`docs/operations/runbook.md`](docs/operations/runbook.md).
 
 Local development without the app container:
 
@@ -159,11 +159,11 @@ make check      # fmt + vet + lint + unit + integration gates
 - **At-least-once jobs, business-level idempotency**: unique constraints and
   transactions own the invariants, never the queue.
 
-Full details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
-[`docs/DOMAIN_MODEL.md`](docs/DOMAIN_MODEL.md),
-[`docs/DATA_MODEL.md`](docs/DATA_MODEL.md),
-[`docs/FMEA.md`](docs/FMEA.md) and the decision records in
-[`docs/ADR/`](docs/ADR/).
+Full details: [`docs/architecture/overview.md`](docs/architecture/overview.md),
+[`docs/domain-model.md`](docs/domain-model.md),
+[`docs/architecture/data-model.md`](docs/architecture/data-model.md),
+[`docs/architecture/fmea.md`](docs/architecture/fmea.md) and the decision records in
+[`docs/decisions/`](docs/decisions/).
 
 ## Security and data handling
 
@@ -175,8 +175,8 @@ Full details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
 - Session tokens are opaque and stored only as SHA-256 hashes; CSRF uses signed
   double-submit tokens; login is rate-limited; audit rows are append-only.
 - Execution data is metadata-first; no payloads are copied by default.
-- Security details: [`docs/SECURITY.md`](docs/SECURITY.md),
-  [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
+- Security details: [`docs/architecture/security.md`](docs/architecture/security.md),
+  [`docs/architecture/threat-model.md`](docs/architecture/threat-model.md).
 
 ## Roadmap
 
@@ -189,7 +189,7 @@ Full details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
 | 5 | Optional AI evaluation (LLM-as-judge provider) | ⏳ |
 | 6 | Distribution: docs, demo environment, release | ⏳ |
 
-Detailed milestones: [`docs/ROADMAP.md`](docs/ROADMAP.md) and
+Detailed milestones: [`docs/roadmap.md`](docs/roadmap.md) and
 [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
 
 ## Contributing

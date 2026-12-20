@@ -31,18 +31,18 @@ work is delegated only across disjoint file ownership.
 
 ### 1. Product definition and scope
 
-- [x] Define FlowGuard's target user and first use case (`docs/PRODUCT.md` §3)
-- [x] Document the problem FlowGuard solves (`docs/PRODUCT.md` §1)
-- [x] Define the product boundary: reliability layer around customer-owned n8n (`docs/PRODUCT.md` §1)
-- [x] Confirm what FlowGuard will not do (no workflow editor replacement) (`docs/PRODUCT.md` §9)
-- [x] Define the core lifecycle: Test → Observe → Verify → Diagnose → Recover → Report (`docs/PRODUCT.md` §1)
-- [x] Define the difference between an n8n execution and a business operation (`docs/DOMAIN_MODEL.md` §2)
-- [x] Define the Workflow Contract concept (`docs/PRODUCT.md` §5)
-- [x] Define what constitutes a verified business outcome (`docs/DOMAIN_MODEL.md` §4)
-- [x] Define the MVP scope and explicit non-goals (`docs/PRODUCT.md` §9)
-- [x] Identify which capabilities n8n already provides natively (`docs/PRODUCT.md` §2)
+- [x] Define FlowGuard's target user and first use case (`docs/product.md` §3)
+- [x] Document the problem FlowGuard solves (`docs/product.md` §1)
+- [x] Define the product boundary: reliability layer around customer-owned n8n (`docs/product.md` §1)
+- [x] Confirm what FlowGuard will not do (no workflow editor replacement) (`docs/product.md` §9)
+- [x] Define the core lifecycle: Test → Observe → Verify → Diagnose → Recover → Report (`docs/product.md` §1)
+- [x] Define the difference between an n8n execution and a business operation (`docs/domain-model.md` §2)
+- [x] Define the Workflow Contract concept (`docs/product.md` §5)
+- [x] Define what constitutes a verified business outcome (`docs/domain-model.md` §4)
+- [x] Define the MVP scope and explicit non-goals (`docs/product.md` §9)
+- [x] Identify which capabilities n8n already provides natively (`docs/product.md` §2)
 - [ ] Verify n8n API capabilities, version compatibility, and licensing assumptions (spike in progress)
-- [ ] Document product risks and unresolved assumptions (partially in `docs/PRODUCT.md` §11 / `docs/RESEARCH.md`)
+- [ ] Document product risks and unresolved assumptions (partially in `docs/product.md` §11 / `docs/research.md`)
 
 ### 2. Architecture and technical foundation
 
@@ -66,7 +66,7 @@ work is delegated only across disjoint file ownership.
 - [x] Dockerfile with multi-stage build (`deploy/Dockerfile`)
 - [x] Docker Compose development environment (`deploy/docker-compose.yml`, `Makefile`)
 - [x] Reproducible local setup (`make env`, `make up`, `make check`)
-- [x] Architecture Decision Records for consequential decisions (`docs/ADR/0001–0010`)
+- [x] Architecture Decision Records for consequential decisions (`docs/decisions/0001–0010`)
 
 ### 3. n8n integration
 
@@ -84,7 +84,7 @@ work is delegated only across disjoint file ownership.
 - [x] Handle API version incompatibilities (404/400 classified `incompatible`)
 - [x] Track workflow identity and version/change information where supported (`activeVersionId`, `versionId`)
 - [x] Identify available execution lifecycle events and webhook options (public API has no push subscription; poll executions)
-- [x] Define polling versus event-driven ingestion (polling-first by decision; see `docs/RESEARCH.md`)
+- [x] Define polling versus event-driven ingestion (polling-first by decision; see `docs/research.md`)
 - [x] Avoid relying on private editor APIs (ADR-0005; product/design constraint)
 - [x] Avoid direct access to n8n's internal database (ADR-0005; product/design constraint)
 - [ ] Document required n8n permissions (scopes observed in spike; docs pending)
@@ -93,24 +93,24 @@ work is delegated only across disjoint file ownership.
 
 ### 4. Core domain model
 
-- [x] Define workflow (`docs/DOMAIN_MODEL.md`, `docs/DATA_MODEL.md`)
-- [x] Define workflow version or revision reference (`docs/DATA_MODEL.md`)
-- [x] Define workflow contract (`docs/PRODUCT.md` §5, `docs/DOMAIN_MODEL.md` §5)
-- [x] Define contract test (`docs/DOMAIN_MODEL.md`)
-- [x] Define test fixture (`docs/DOMAIN_MODEL.md`)
-- [x] Define business operation (`docs/DOMAIN_MODEL.md`)
-- [x] Define execution (`docs/DOMAIN_MODEL.md`)
-- [x] Define checkpoint (`docs/DOMAIN_MODEL.md`)
-- [x] Define assertion (`docs/DOMAIN_MODEL.md`)
-- [x] Define evidence record (`docs/DATA_MODEL.md`)
-- [x] Define incident (`docs/DOMAIN_MODEL.md`)
-- [x] Define recovery plan (`docs/DOMAIN_MODEL.md`, `docs/RECOVERY.md`)
-- [x] Define recovery attempt (`docs/DOMAIN_MODEL.md`, `docs/RECOVERY.md`)
-- [x] Define integration/dependency (`docs/DOMAIN_MODEL.md`)
-- [x] Define cost record (`docs/DOMAIN_MODEL.md`)
-- [x] Define audit event (`docs/DATA_MODEL.md`, implemented `audit_events`)
-- [x] Define relationships and lifecycle transitions (`docs/DOMAIN_MODEL.md` state machine)
-- [x] Define data retention rules (`docs/DATA_MODEL.md` §4)
+- [x] Define workflow (`docs/domain-model.md`, `docs/architecture/data-model.md`)
+- [x] Define workflow version or revision reference (`docs/architecture/data-model.md`)
+- [x] Define workflow contract (`docs/product.md` §5, `docs/domain-model.md` §5)
+- [x] Define contract test (`docs/domain-model.md`)
+- [x] Define test fixture (`docs/domain-model.md`)
+- [x] Define business operation (`docs/domain-model.md`)
+- [x] Define execution (`docs/domain-model.md`)
+- [x] Define checkpoint (`docs/domain-model.md`)
+- [x] Define assertion (`docs/domain-model.md`)
+- [x] Define evidence record (`docs/architecture/data-model.md`)
+- [x] Define incident (`docs/domain-model.md`)
+- [x] Define recovery plan (`docs/domain-model.md`, `docs/guides/recovery.md`)
+- [x] Define recovery attempt (`docs/domain-model.md`, `docs/guides/recovery.md`)
+- [x] Define integration/dependency (`docs/domain-model.md`)
+- [x] Define cost record (`docs/domain-model.md`)
+- [x] Define audit event (`docs/architecture/data-model.md`, implemented `audit_events`)
+- [x] Define relationships and lifecycle transitions (`docs/domain-model.md` state machine)
+- [x] Define data retention rules (`docs/architecture/data-model.md` §4)
 - [ ] Define tenant and ownership boundaries, even if single-user initially
 
 **Business operation states**
@@ -196,7 +196,7 @@ action even if the response was lost.
 - [ ] Class 2: conditional, guarded, and verified
 - [ ] Class 3: human approval required
 
-- [x] Do not promise exactly-once execution (documented in `docs/RECOVERY.md`)
+- [x] Do not promise exactly-once execution (documented in `docs/guides/recovery.md`)
 - [x] Do not automatically retry high-impact side effects without safeguards (documented)
 - [x] Do not let an LLM independently modify workflows or execute recovery actions (documented)
 
@@ -221,14 +221,14 @@ action even if the response was lost.
 
 ### 9. Security and privacy
 
-- [x] Define threat model (`docs/THREAT_MODEL.md`)
-- [x] Define authentication and authorization (`docs/SECURITY.md`, implemented)
+- [x] Define threat model (`docs/architecture/threat-model.md`)
+- [x] Define authentication and authorization (`docs/architecture/security.md`, implemented)
 - [x] Protect n8n API credentials (AES-256-GCM at rest, never logged or rendered)
 - [x] Encrypt sensitive credentials at rest (key from `FLOWGUARD_ENCRYPTION_KEY`; AAD-bound)
 - [x] Avoid logging secrets (implemented auth logging; n8n client errors contain no key)
 - [ ] Redact sensitive payload fields (M2 evidence pipeline pending; FlowGuard only fetches metadata)
 - [x] Minimize stored execution data (metadata-first policy in ADR-0008; only metadata columns stored)
-- [ ] Define data retention and deletion (documented in `docs/DATA_MODEL.md`; enforcement jobs pending)
+- [ ] Define data retention and deletion (documented in `docs/architecture/data-model.md`; enforcement jobs pending)
 - [x] Validate all incoming data (form validation, config validation; expand with M2 JSON schemas)
 - [x] Protect against SSRF (resolve-then-dial guard rejects metadata/link-local/multicast; allows self-hosted private/loopback)
 - [x] Protect against SQL injection (parameterized pgx/sqlc)
@@ -238,13 +238,13 @@ action even if the response was lost.
 - [x] Apply timeouts and resource limits (HTTP timeouts, pool limits, body limits)
 - [x] Audit sensitive operations (append-only audit trail, trigger-protected)
 - [ ] Restrict recovery permissions (M4 pending)
-- [x] Document backup security (`docs/RECOVERY.md`, `docs/OPERATIONS.md`)
-- [x] Document deployment security (`docs/OPERATIONS.md`, `docs/SECURITY.md`)
+- [x] Document backup security (`docs/guides/recovery.md`, `docs/operations/runbook.md`)
+- [x] Document deployment security (`docs/operations/runbook.md`, `docs/architecture/security.md`)
 - [ ] Review dependencies for vulnerabilities (`govulncheck` target exists; run + record evidence)
 
 ### 9a. Failure readiness and resilience
 
-_Design principle: FlowGuard must stay safe, observable, recoverable and predictable when its own components fail. Full checklist and evidence: [`docs/FAILURE_READINESS.md`](docs/FAILURE_READINESS.md); per-component analysis: [`docs/FMEA.md`](docs/FMEA.md). These are targets until tests prove them._
+_Design principle: FlowGuard must stay safe, observable, recoverable and predictable when its own components fail. Full checklist and evidence: [`docs/architecture/reliability.md`](docs/architecture/reliability.md); per-component analysis: [`docs/architecture/fmea.md`](docs/architecture/fmea.md). These are targets until tests prove them._
 
 **P0 — required from the beginning**
 
@@ -301,7 +301,7 @@ _Design principle: FlowGuard must stay safe, observable, recoverable and predict
 - [ ] Backup and restore tests (M6 drill pending)
 - [ ] End-to-end smoke tests (Playwright suite pending)
 - [ ] CI pipeline runs all required tests (workflow exists; remote run not yet verified)
-- [ ] Define minimum release quality gates (draft in `docs/TEST_STRATEGY.md`; release gate checklist pending)
+- [ ] Define minimum release quality gates (draft in `docs/test-strategy.md`; release gate checklist pending)
 
 ### 11. Demo and integration fixtures
 
@@ -344,14 +344,14 @@ _Design principle: FlowGuard must stay safe, observable, recoverable and predict
 ### 13. Documentation and visual assets
 
 - [ ] README with clear positioning (initial README exists; rewrite to requested sections pending)
-- [x] Problem statement (`README.md`, `docs/PRODUCT.md`)
+- [x] Problem statement (`README.md`, `docs/product.md`)
 - [ ] Feature overview (partial)
-- [ ] Architecture diagram (Mermaid exists in `docs/ARCHITECTURE.md`; requested asset/section pending)
+- [ ] Architecture diagram (Mermaid exists in `docs/architecture/overview.md`; requested asset/section pending)
 - [ ] Data model diagram
 - [ ] Event lifecycle diagram
 - [ ] Recovery lifecycle diagram
-- [ ] Security model (`docs/SECURITY.md` exists; docs tree migration pending)
-- [ ] Installation guide (`docs/OPERATIONS.md` quick start exists; dedicated guide pending)
+- [ ] Security model (`docs/architecture/security.md` exists; docs tree migration pending)
+- [ ] Installation guide (`docs/operations/runbook.md` quick start exists; dedicated guide pending)
 - [ ] Configuration guide
 - [ ] Docker Compose guide
 - [ ] First n8n connection guide
@@ -382,15 +382,15 @@ _Design principle: FlowGuard must stay safe, observable, recoverable and predict
 - [x] Readiness checks (`/readyz`)
 - [x] Graceful shutdown (`FLOWGUARD_SHUTDOWN_TIMEOUT`)
 - [x] Persistent database storage (Compose named volume)
-- [ ] Backup procedure (documented in `docs/RECOVERY.md`; script pending)
-- [ ] Restore procedure (documented in `docs/RECOVERY.md`; drill pending)
+- [ ] Backup procedure (documented in `docs/guides/recovery.md`; script pending)
+- [ ] Restore procedure (documented in `docs/guides/recovery.md`; drill pending)
 - [ ] Log collection guidance
 - [ ] Metrics guidance (endpoint exists; ops guide pending)
 - [ ] Resource requirements
-- [x] Upgrade procedure (documented in `docs/OPERATIONS.md`)
-- [ ] Rollback procedure (documented in `docs/OPERATIONS.md`; drill pending)
-- [ ] Failure recovery procedure (documented in `docs/RECOVERY.md`; test/drill pending)
-- [x] Configuration reference (`docs/OPERATIONS.md` §2)
+- [x] Upgrade procedure (documented in `docs/operations/runbook.md`)
+- [ ] Rollback procedure (documented in `docs/operations/runbook.md`; drill pending)
+- [ ] Failure recovery procedure (documented in `docs/guides/recovery.md`; test/drill pending)
+- [x] Configuration reference (`docs/operations/runbook.md` §2)
 - [x] Deployment examples (`deploy/docker-compose.yml`, `.env.example`)
 - [x] Verify clean installation from scratch (`make env && make up` + smoke test)
 
@@ -409,13 +409,13 @@ _Design principle: FlowGuard must stay safe, observable, recoverable and predict
 - [ ] Add versioning policy
 - [ ] Define support policy
 - [ ] Define contribution process
-- [x] Publish roadmap (`docs/ROADMAP.md`; update pending)
+- [x] Publish roadmap (`docs/roadmap.md`; update pending)
 - [ ] Create reproducible demo
 - [ ] Test installation by someone other than the author
 
 ### 16. Agency and commercial validation
 
-- [x] Define the first target customer segment (`docs/PRODUCT.md` §3)
+- [x] Define the first target customer segment (`docs/product.md` §3)
 - [ ] Identify real n8n users and agencies to interview
 - [ ] Validate the cost of workflow failures
 - [ ] Validate willingness to pay for reliability and maintenance
@@ -518,8 +518,8 @@ tracker, not a claim of readiness.
 | Stream | Owner | Files | Status |
 | --- | --- | --- | --- |
 | n8n API spike | debugger subagent | `/tmp/opencode/m2_n8n_spike.md` only | ✅ DONE — report written, key never printed |
-| Docs + diagrams | delegated docs writer → **main agent** | `README.md`, `docs/**` | ⏸ PAUSED (subagent hit usage limit); improved drafts preserved in `/tmp/opencode/docs-draft`; committed docs tree is still flat `docs/*.md` + `docs/ADR` |
-| OpenSpec alignment | delegated spec engineer → **main agent** | `openspec/**` | ⏸ NOT DONE — still references Python/html-template |
+| Docs + diagrams | delegated docs writer → **main agent** | `README.md`, `docs/**` | ✅ RESTRUCTURED 2026-12-20 (`docs/{getting-started,guides,architecture,operations,diagrams,screenshots,decisions}` + root product/research/domain/roadmap/test-strategy); remaining: demo recording and future M3/M4 screenshots |
+| OpenSpec alignment | delegated spec engineer → **main agent** | `openspec/**` | ✅ DONE 2026-12-20 — Go-only stack, templ drift checked, River recorded, new `add-go-evaluator` change validates strictly |
 | Core code + M2 | main agent | `cmd/**`, `internal/**`, `migrations/**`, `web/**`, `deploy/**`, `.github/**`, `Makefile`, `go.mod` | 🔄 IN PROGRESS — n8n client/secret/storage/service done; web UI + River + live run pending |
 | Visual proof | later delegated UI/test agent | `scripts/capture*`, `docs/screenshots/**`, `docs/demo/**` | ⏳ TODO |
 
@@ -529,6 +529,6 @@ tracker, not a claim of readiness.
 2. Live read-only run against the running n8n 3.4.3 instance using the scoped key in `/tmp/opencode/n8n_api_key` (never print it); verify stored workflows/executions match the spike counts. *(Done 2026-12-20: connection `connected`, 6 workflows stored, execution 179 ingested and shown in the UI. The flowbench n8n had `EXECUTIONS_DATA_SAVE_ON_SUCCESS=none`, so a temporary runtime compose override enabled execution saving for the test and was reverted afterwards; no flowbench files were edited.)*
 3. River background polling jobs (durable enqueue, bounded retries) replacing any ad-hoc ticker. *(Done in `internal/jobs`; wire into serve.go already done. Remaining: expose queue depth/failed-job metrics.)*
 4. Three permanent fixture workflows A/B/C in n8n (healthy pass, failure + recovery, silent business failure) and their contracts.
-5. Docs: n8n permissions/scopes, Docker networking, connect guide; finish requested docs tree from the draft; OpenSpec alignment; screenshots/demo.
+5. Docs: requested tree restructured; remaining = demo recording with captions, Test Lab/debugging/recovery screenshots (blocked on M3/M4), and keeping README updated. OpenSpec alignment done.
 6. CI templ drift check added to `.github/workflows/ci.yml` (golangci-lint pinned to v2.16.0); verify the first remote CI run after pushing.
-7. Failure readiness follow-ups from `docs/FMEA.md`: API-key rotation path, 429 status classification, shared circuit-breaker state across requests, retention/cleanup, failure-injection tests T01–T22.
+7. Failure readiness follow-ups from `docs/architecture/fmea.md`: API-key rotation path, 429 status classification, shared circuit-breaker state across requests, retention/cleanup, failure-injection tests T01–T22.

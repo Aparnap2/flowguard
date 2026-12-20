@@ -2,7 +2,7 @@
 
 _This document records the research grounding for FlowGuard's decisions. It is
 kept current as integration evidence accumulates. Product implications live in
-`docs/PRODUCT.md`; engineering decisions live in `docs/ADR/`._
+`docs/product.md`; engineering decisions live in `docs/decisions/`._
 
 ## 1. Problem evidence from the n8n ecosystem
 

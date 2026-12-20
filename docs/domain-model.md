@@ -1,7 +1,7 @@
 # FlowGuard — Domain Model
 
 _Domain entities and invariants derived from the business-logic research
-dossier. Implementation arrives per milestone (see `docs/ROADMAP.md`)._
+dossier. Implementation arrives per milestone (see `docs/roadmap.md`)._
 
 ## 1. Core entities
 

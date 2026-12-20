@@ -48,7 +48,7 @@ acknowledge**. The source must retry. Duplicates are harmless by construction.
 | Poison message (repeated panic) | Move to `job_failures`, alert | Yes (manual) |
 
 Defaults: max 5 attempts, max elapsed 15 minutes, jitter 0–20%, per-integration
-concurrency limit. All configurable; see `docs/OPERATIONS.md`.
+concurrency limit. All configurable; see `docs/operations/runbook.md`.
 
 ## 4. Crash recovery
 
@@ -62,7 +62,7 @@ processing completes.
   by business key.
 - Result: the event is processed exactly once **at the business-state level**.
 
-This is proven by an automated test (see `docs/TEST_STRATEGY.md` §4).
+This is proven by an automated test (see `docs/test-strategy.md` §4).
 
 ## 5. Replay safety
 

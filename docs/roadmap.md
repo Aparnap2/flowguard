@@ -32,7 +32,7 @@ durable ingestion.
 
 Acceptance criteria:
 
-- [ ] Technical spike against a real n8n instance recorded in `docs/RESEARCH.md`
+- [ ] Technical spike against a real n8n instance recorded in `docs/research.md`
       (available fields, pagination, statuses, rate limits, error codes).
 - [ ] Versioned n8n adapter using only the documented public API.
 - [ ] Instance registration with encrypted API keys (AES-256-GCM), SSRF guards.
@@ -102,7 +102,7 @@ Acceptance criteria:
 - [ ] One-command install verified on a clean machine.
 - [ ] Demo environment and sample workflows.
 - [ ] Backup/restore drill script and recorded drill.
-- [ ] Security review against `docs/THREAT_MODEL.md`.
+- [ ] Security review against `docs/architecture/threat-model.md`.
 - [ ] Published benchmarks with hardware profile.
 - [ ] Release notes and versioned image.
 

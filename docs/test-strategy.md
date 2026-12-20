@@ -97,4 +97,4 @@ Connect to a real n8n instance and record: fields returned by
 `GET /api/v1/executions`, pagination behaviour, status values, rate-limit
 headers, error codes, whether workflow version identity is exposed. Handle a
 simulated outage and reconcile missed executions after restart. Findings update
-`docs/RESEARCH.md` and the M2 design before implementation continues.
+`docs/research.md` and the M2 design before implementation continues.

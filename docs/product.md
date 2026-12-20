@@ -1,6 +1,6 @@
 # FlowGuard — Product Requirements & Positioning
 
-_Grounded in the business-logic research dossier (see `docs/RESEARCH.md`)._
+_Grounded in the business-logic research dossier (see `docs/research.md`)._
 
 ## 1. Thesis
 
@@ -218,7 +218,7 @@ deployment, workflow modernization, ongoing reliability engineering.
 
 ## 11. Open questions to validate (before further scope)
 
-See `docs/RESEARCH.md` §Evidence gaps. Key unknowns: completeness of data
+See `docs/research.md` §Evidence gaps. Key unknowns: completeness of data
 available through the public n8n API; reliable workflow-version identification;
 correlation of executions to business operations; downstream verification
 without storing sensitive payloads; which n8n features are Community vs paid;

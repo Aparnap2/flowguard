@@ -62,7 +62,7 @@ runtime image needs no shell or curl.
 
 ## 4. Upgrades
 
-1. Back up the database (`docs/RECOVERY.md`).
+1. Back up the database (`docs/guides/recovery.md`).
 2. Pull the new image; review `CHANGELOG`/release notes for migrations.
 3. `docker compose up -d` — migrations run at startup (or explicitly with
    `flowguard migrate up`).
