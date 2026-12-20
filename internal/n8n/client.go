@@ -152,6 +152,10 @@ func New(cfg Config) (*Client, error) {
 	httpClient := cfg.HTTPClient
 	if httpClient == nil {
 		transport := http.DefaultTransport.(*http.Transport).Clone()
+		// Never route n8n traffic through an environment proxy: the dial guard
+		// must see (and validate) the real destination address, and the API key
+		// must only ever be sent to the configured n8n host.
+		transport.Proxy = nil
 		transport.DialContext = SafeDialContext
 		httpClient = &http.Client{
 			Transport: transport,

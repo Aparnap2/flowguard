@@ -450,6 +450,20 @@ func TestIDIntString(t *testing.T) {
 	}
 }
 
+func TestClientDisablesEnvironmentProxy(t *testing.T) {
+	// Not parallel: t.Setenv mutates the process environment.
+	t.Setenv("HTTP_PROXY", "http://127.0.0.1:3128")
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:3128")
+	client := mustClient(t, Config{BaseURL: "http://127.0.0.1:5678", APIKey: "k"})
+	transport, ok := client.httpClient.Transport.(*http.Transport)
+	if !ok {
+		t.Fatalf("transport = %T", client.httpClient.Transport)
+	}
+	if transport.Proxy != nil {
+		t.Fatal("n8n client must not route through an environment proxy")
+	}
+}
+
 func noSleep(context.Context, time.Duration) error { return nil }
 
 func mustClient(t *testing.T, cfg Config) *Client {
