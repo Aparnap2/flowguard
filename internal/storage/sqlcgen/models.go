@@ -70,6 +70,30 @@ type ContractVersion struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type EventInbox struct {
+	ID                  uuid.UUID
+	Source              string
+	SourceInstanceID    string
+	SourceEventID       string
+	EventType           string
+	WorkflowExternalID  string
+	ExecutionExternalID string
+	SchemaVersion       int32
+	OccurredAt          pgtype.Timestamptz
+	ReceivedAt          pgtype.Timestamptz
+	Payload             []byte
+	Status              string
+	Attempts            int32
+	MaxAttempts         int32
+	NextAttemptAt       pgtype.Timestamptz
+	LockedAt            pgtype.Timestamptz
+	LockedBy            string
+	LastError           string
+	ProcessedAt         pgtype.Timestamptz
+	CreatedAt           pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+}
+
 type N8nExecution struct {
 	ID                 uuid.UUID
 	InstanceID         uuid.UUID
