@@ -13,13 +13,14 @@ import (
 )
 
 const createInstance = `-- name: CreateInstance :one
-INSERT INTO n8n_instances (name, base_url, api_key_ciphertext, status, created_by)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO n8n_instances (id, name, base_url, api_key_ciphertext, status, created_by)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, name, base_url, api_key_ciphertext, status, last_checked_at,
        last_error, last_synced_at, created_by, created_at, updated_at
 `
 
 type CreateInstanceParams struct {
+	ID               uuid.UUID
 	Name             string
 	BaseUrl          string
 	ApiKeyCiphertext []byte
@@ -29,6 +30,7 @@ type CreateInstanceParams struct {
 
 func (q *Queries) CreateInstance(ctx context.Context, arg CreateInstanceParams) (N8nInstance, error) {
 	row := q.db.QueryRow(ctx, createInstance,
+		arg.ID,
 		arg.Name,
 		arg.BaseUrl,
 		arg.ApiKeyCiphertext,

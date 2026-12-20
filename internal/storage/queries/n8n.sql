@@ -17,8 +17,8 @@ FROM n8n_instances
 WHERE base_url = $1;
 
 -- name: CreateInstance :one
-INSERT INTO n8n_instances (name, base_url, api_key_ciphertext, status, created_by)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO n8n_instances (id, name, base_url, api_key_ciphertext, status, created_by)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, name, base_url, api_key_ciphertext, status, last_checked_at,
        last_error, last_synced_at, created_by, created_at, updated_at;
 

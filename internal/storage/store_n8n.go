@@ -14,6 +14,7 @@ import (
 
 // CreateInstanceParams describes a newly registered n8n instance.
 type CreateInstanceParams struct {
+	ID               uuid.UUID
 	Name             string
 	BaseURL          string
 	APIKeyCiphertext []byte
@@ -27,6 +28,7 @@ func (s *Store) CreateInstance(ctx context.Context, p CreateInstanceParams) (dom
 	var out domain.N8NInstance
 	err := s.inTx(ctx, func(q *sqlcgen.Queries) error {
 		row, err := q.CreateInstance(ctx, sqlcgen.CreateInstanceParams{
+			ID:               p.ID,
 			Name:             p.Name,
 			BaseUrl:          p.BaseURL,
 			ApiKeyCiphertext: p.APIKeyCiphertext,
