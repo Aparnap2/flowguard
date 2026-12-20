@@ -146,6 +146,10 @@ h2 { font-size: 1.05rem; margin: 0 0 1rem; letter-spacing: -.01em; }
 .pill { font-size: .75rem; padding: .1rem .55rem; border-radius: 999px; }
 .pill-ok { background: rgba(52, 211, 153, .12); color: var(--accent); border: 1px solid rgba(52, 211, 153, .3); }
 .pill-off { background: rgba(139, 155, 180, .1); color: var(--muted); border: 1px solid var(--border); }
+.pill-warn { background: rgba(251, 191, 36, .12); color: #fbbf24; border: 1px solid rgba(251, 191, 36, .3); }
+.page-actions { display: flex; gap: .5rem; align-items: center; }
+.empty { padding: 1.5rem 0; text-align: center; }
+.empty p { margin: .25rem 0; }
 
 .banner {
   border-radius: 10px;

@@ -86,6 +86,60 @@ type ErrorData struct {
 	Message string
 }
 
+// InstancesData backs the n8n instances page.
+type InstancesData struct {
+	BaseData
+	Instances       []InstanceRow
+	CanManage       bool
+	EncryptionReady bool
+}
+
+// InstanceRow is a display projection of a connected n8n instance.
+type InstanceRow struct {
+	ID             string
+	Name           string
+	BaseURL        string
+	Status         string
+	StatusClass    string
+	StatusLabel    string
+	LastChecked    string
+	LastSynced     string
+	LastError      string
+	WorkflowCount  int
+	ExecutionCount int
+}
+
+// InstanceDetailData backs the instance detail page.
+type InstanceDetailData struct {
+	BaseData
+	Instance   InstanceRow
+	Workflows  []WorkflowRow
+	Executions []ExecutionRow
+	CanManage  bool
+}
+
+// WorkflowRow is a discovered n8n workflow.
+type WorkflowRow struct {
+	ExternalID string
+	Name       string
+	Active     bool
+	Present    bool
+	Version    string
+	Updated    string
+}
+
+// ExecutionRow is stored n8n execution metadata.
+type ExecutionRow struct {
+	ID          string
+	WorkflowID  string
+	Status      string
+	StatusClass string
+	Mode        string
+	Started     string
+	Stopped     string
+	Finished    bool
+}
+
 func boolString(v bool) string {
 	if v {
 		return "true"

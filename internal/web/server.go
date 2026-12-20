@@ -11,10 +11,12 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 
 	"github.com/Aparnap2/flowguard/internal/auth"
 	"github.com/Aparnap2/flowguard/internal/config"
 	"github.com/Aparnap2/flowguard/internal/domain"
+	"github.com/Aparnap2/flowguard/internal/n8n"
 	"github.com/Aparnap2/flowguard/internal/observability"
 	webassets "github.com/Aparnap2/flowguard/web"
 )
@@ -25,6 +27,18 @@ type Store interface {
 	PoolStats() observability.PoolStats
 }
 
+// N8NService is the n8n integration surface the web layer needs. It is
+// satisfied by *n8n.Service.
+type N8NService interface {
+	Register(ctx context.Context, actor n8n.Actor, name, baseURL, apiKey string) (domain.N8NInstance, error)
+	List(ctx context.Context) ([]domain.N8NInstance, error)
+	Get(ctx context.Context, id uuid.UUID) (domain.N8NInstance, error)
+	TestConnection(ctx context.Context, id uuid.UUID) (domain.N8NInstance, error)
+	Sync(ctx context.Context, id uuid.UUID) (n8n.SyncResult, error)
+	Delete(ctx context.Context, actor n8n.Actor, id uuid.UUID) error
+	View(ctx context.Context, id uuid.UUID) (n8n.View, error)
+}
+
 // Deps are the server's collaborators.
 type Deps struct {
 	Config  config.Config
@@ -32,6 +46,7 @@ type Deps struct {
 	Auth    *auth.Service
 	Store   Store
 	Metrics *observability.Registry
+	N8N     N8NService
 	Version string
 	Commit  string
 }
@@ -43,6 +58,7 @@ type Server struct {
 	auth    *auth.Service
 	store   Store
 	metrics *observability.Registry
+	n8n     N8NService
 	version string
 	commit  string
 	started time.Time
@@ -59,6 +75,7 @@ func NewServer(d Deps) (*Server, error) {
 		auth:    d.Auth,
 		store:   d.Store,
 		metrics: d.Metrics,
+		n8n:     d.N8N,
 		version: d.Version,
 		commit:  d.Commit,
 		started: time.Now(),
@@ -105,8 +122,16 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/partials/status", s.statusPartial)
 			r.Get("/settings", s.settings)
 
+			r.Get("/instances", s.instancesPage)
+			r.Get("/instances/{id}", s.instanceDetail)
+
 			r.Group(func(r chi.Router) {
 				r.Use(auth.RequireRole(domain.RoleOwner, domain.RoleAdmin))
+				r.Post("/instances", s.createInstance)
+				r.Post("/instances/{id}/test", s.testInstance)
+				r.Post("/instances/{id}/sync", s.syncInstance)
+				r.Post("/instances/{id}/delete", s.deleteInstance)
+
 				r.Get("/users", s.usersPage)
 				r.Post("/users", s.createUser)
 				r.Post("/users/{id}/active", s.setUserActive)

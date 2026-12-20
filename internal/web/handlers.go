@@ -385,6 +385,16 @@ func flashMessage(code string) string {
 		return "User enabled."
 	case "disabled":
 		return "User disabled."
+	case "instance-created":
+		return "n8n instance saved."
+	case "instance-deleted":
+		return "n8n instance removed."
+	case "instance-synced":
+		return "Sync complete."
+	case "instance-tested":
+		return "Connection OK."
+	case "instance-test-failed":
+		return "Connection check failed; see the status below."
 	default:
 		return ""
 	}

@@ -1,0 +1,90 @@
+package webui
+
+templ InstancesPage(data InstancesData) {
+	@layout(data.BaseData) {
+		<div class="page-head">
+			<div>
+				<h1>n8n instances</h1>
+				<p class="muted">Connect FlowGuard to customer-owned n8n through the public API. Credentials are encrypted at rest.</p>
+			</div>
+		</div>
+
+		if data.CanManage {
+			<section class="card">
+				<h2>Connect an instance</h2>
+				if !data.EncryptionReady {
+					<div class="banner banner-error">Credential encryption is not configured. Set FLOWGUARD_ENCRYPTION_KEY and restart.</div>
+				} else {
+					<form method="post" action="/instances" class="form-grid">
+						<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+						<div class="field">
+							<label for="instance-name">Name</label>
+							<input id="instance-name" name="name" type="text" required maxlength="100" placeholder="Production n8n" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label for="instance-url">Base URL</label>
+							<input id="instance-url" name="base_url" type="url" required placeholder="http://n8n:5678" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label for="instance-key">API key</label>
+							<input id="instance-key" name="api_key" type="password" required autocomplete="off"/>
+						</div>
+						<div class="field field-action">
+							<button class="btn btn-primary" type="submit">Save instance</button>
+						</div>
+					</form>
+					<p class="muted small">Create the key in n8n under Settings → n8n API. FlowGuard never displays it again.</p>
+				}
+			</section>
+		}
+
+		<section class="card">
+			<div class="card-head">
+				<h2>Configured instances</h2>
+				<span class="muted small">{ len(data.Instances) } total</span>
+			</div>
+			if len(data.Instances) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Name</th><th>URL</th><th>Status</th><th>Workflows</th><th>Executions</th><th>Last sync</th><th></th></tr>
+					</thead>
+					<tbody>
+						for _, inst := range data.Instances {
+							<tr>
+								<td><a href={ templ.URL("/instances/" + inst.ID) }>{ inst.Name }</a></td>
+								<td class="mono muted">{ inst.BaseURL }</td>
+								<td><span class={ "pill " + inst.StatusClass }>{ inst.StatusLabel }</span></td>
+								<td>{ inst.WorkflowCount }</td>
+								<td>{ inst.ExecutionCount }</td>
+								<td class="mono muted">{ inst.LastSynced }</td>
+								<td class="right">
+									<form method="post" action={ templ.URL("/instances/" + inst.ID + "/test") } class="inline">
+										<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+										<button class="btn btn-ghost" type="submit">Test</button>
+									</form>
+									if data.CanManage {
+										<form method="post" action={ templ.URL("/instances/" + inst.ID + "/sync") } class="inline">
+											<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+											<button class="btn btn-ghost" type="submit">Sync</button>
+										</form>
+										<form method="post" action={ templ.URL("/instances/" + inst.ID + "/delete") } class="inline">
+											<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+											<button class="btn btn-ghost" type="submit">Remove</button>
+										</form>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty">
+					<p>No n8n instances yet.</p>
+					if data.CanManage {
+						<p class="muted small">Add one above to discover workflows and executions.</p>
+					}
+				</div>
+			}
+		</section>
+	}
+}

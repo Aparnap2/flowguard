@@ -12,7 +12,9 @@ import (
 
 	"github.com/Aparnap2/flowguard/internal/auth"
 	"github.com/Aparnap2/flowguard/internal/config"
+	"github.com/Aparnap2/flowguard/internal/n8n"
 	"github.com/Aparnap2/flowguard/internal/observability"
+	"github.com/Aparnap2/flowguard/internal/secret"
 	"github.com/Aparnap2/flowguard/internal/storage"
 	"github.com/Aparnap2/flowguard/internal/web"
 )
@@ -56,12 +58,28 @@ func runServe(_ []string) error {
 	}
 
 	metrics := observability.NewRegistry(version, commit)
+
+	var credentialBox *secret.Box
+	if len(cfg.Auth.EncryptionKey) > 0 {
+		credentialBox, err = secret.New(cfg.Auth.EncryptionKey)
+		if err != nil {
+			return err
+		}
+	} else {
+		logger.Warn("FLOWGUARD_ENCRYPTION_KEY is not set; n8n instance registration is unavailable")
+	}
+	n8nService, err := n8n.NewService(store, credentialBox, logger)
+	if err != nil {
+		return err
+	}
+
 	server, err := web.NewServer(web.Deps{
 		Config:  cfg,
 		Logger:  logger,
 		Auth:    authService,
 		Store:   store,
 		Metrics: metrics,
+		N8N:     n8nService,
 		Version: version,
 		Commit:  commit,
 	})
