@@ -1,0 +1,127 @@
+// Package web wires the HTTP router, handlers and templates. It depends on auth
+// and storage through narrow interfaces provided at construction.
+package web
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/Aparnap2/flowguard/internal/auth"
+	"github.com/Aparnap2/flowguard/internal/config"
+	"github.com/Aparnap2/flowguard/internal/domain"
+	"github.com/Aparnap2/flowguard/internal/observability"
+	webassets "github.com/Aparnap2/flowguard/web"
+)
+
+// Store is the persistence surface the web layer needs.
+type Store interface {
+	Ping(ctx context.Context) error
+	PoolStats() observability.PoolStats
+}
+
+// Deps are the server's collaborators.
+type Deps struct {
+	Config  config.Config
+	Logger  *slog.Logger
+	Auth    *auth.Service
+	Store   Store
+	Metrics *observability.Registry
+	Version string
+	Commit  string
+}
+
+// Server holds HTTP dependencies.
+type Server struct {
+	cfg     config.Config
+	log     *slog.Logger
+	auth    *auth.Service
+	store   Store
+	metrics *observability.Registry
+	version string
+	commit  string
+	started time.Time
+}
+
+// NewServer builds the server and parses templates.
+func NewServer(d Deps) (*Server, error) {
+	if d.Auth == nil || d.Store == nil || d.Metrics == nil || d.Logger == nil {
+		return nil, errors.New("web: server dependencies are required")
+	}
+	return &Server{
+		cfg:     d.Config,
+		log:     d.Logger,
+		auth:    d.Auth,
+		store:   d.Store,
+		metrics: d.Metrics,
+		version: d.Version,
+		commit:  d.Commit,
+		started: time.Now(),
+	}, nil
+}
+
+// Handler returns the fully wired HTTP handler.
+func (s *Server) Handler() http.Handler {
+	r := chi.NewRouter()
+	r.Use(
+		observability.RequestIDMiddleware,
+		observability.LoggerMiddleware(s.log),
+		observability.Recoverer(s.log),
+		observability.SecurityHeaders,
+		observability.MaxBodyMiddleware(s.cfg.HTTP.MaxBodyBytes),
+		observability.MetricsMiddleware(s.metrics),
+	)
+
+	staticFS, err := fs.Sub(webassets.FS, "static")
+	if err != nil {
+		// The embed directive guarantees this sub-tree exists; a failure here is
+		// a programming error and must not be silently ignored.
+		panic("web: static assets missing from embedded FS: " + err.Error())
+	}
+	r.Handle("/static/*", cacheControl(http.StripPrefix("/static/", http.FileServer(http.FS(staticFS)))))
+
+	r.Get("/healthz", s.healthz)
+	r.Get("/readyz", s.readyz)
+	r.Get("/metrics", s.metricsHandler)
+	r.Get("/favicon.ico", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+
+	r.Group(func(r chi.Router) {
+		r.Use(s.auth.LoadSession)
+		r.Use(s.auth.CSRFMiddleware)
+
+		r.Get("/login", s.loginPage)
+		r.Post("/login", s.loginSubmit)
+		r.Post("/logout", s.logout)
+
+		r.Group(func(r chi.Router) {
+			r.Use(auth.RequireAuth)
+
+			r.Get("/", s.dashboard)
+			r.Get("/partials/status", s.statusPartial)
+			r.Get("/settings", s.settings)
+
+			r.Group(func(r chi.Router) {
+				r.Use(auth.RequireRole(domain.RoleOwner, domain.RoleAdmin))
+				r.Get("/users", s.usersPage)
+				r.Post("/users", s.createUser)
+				r.Post("/users/{id}/active", s.setUserActive)
+			})
+		})
+	})
+
+	r.NotFound(s.notFound)
+	r.MethodNotAllowed(s.methodNotAllowed)
+	return r
+}
+
+func cacheControl(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		next.ServeHTTP(w, r)
+	})
+}

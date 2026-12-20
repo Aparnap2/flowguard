@@ -1,0 +1,22 @@
+# Keep the Docker build context minimal and secret-free.
+.git
+.gitignore
+.dockerignore
+.env
+.env.*
+!.env.example
+.opencode
+.github
+bin
+dist
+tmp
+coverage.out
+coverage.html
+*.log
+AGENTS.md
+IMPLEMENTATION_PLAN.md
+README.md
+docs
+openspec
+scripts
+deploy/docker-compose.yml

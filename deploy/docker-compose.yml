@@ -1,0 +1,60 @@
+name: flowguard
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: flowguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (make env)}
+      POSTGRES_DB: flowguard
+    volumes:
+      - flowguard-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flowguard -d flowguard"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    security_opt:
+      - no-new-privileges:true
+    # PostgreSQL is only reachable on the internal compose network; do not
+    # publish port 5432 to the host in production.
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        VERSION: ${FLOWGUARD_VERSION:-dev}
+        COMMIT: ${FLOWGUARD_COMMIT:-none}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ../.env
+    environment:
+      # Inside compose the database is the `db` service, matching the
+      # generated POSTGRES_PASSWORD in .env.
+      FLOWGUARD_DATABASE_URL: postgres://flowguard:${POSTGRES_PASSWORD}@db:5432/flowguard?sslmode=disable
+      FLOWGUARD_HTTP_ADDR: ":8080"
+    ports:
+      - "127.0.0.1:${FLOWGUARD_HOST_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/flowguard", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "65532:65532"
+
+volumes:
+  flowguard-db:

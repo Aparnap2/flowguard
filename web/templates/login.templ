@@ -1,0 +1,23 @@
+package webui
+
+templ LoginPage(data LoginData) {
+	@layout(data.BaseData) {
+		<section class="auth-card">
+			<h1>Sign in</h1>
+			<p class="muted">Reliability and maintenance control plane for n8n.</p>
+			<form method="post" action="/login" class="stack">
+				<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+				<input type="hidden" name="next" value={ data.Next }/>
+				<div class="field">
+					<label for="email">Email</label>
+					<input id="email" name="email" type="email" autocomplete="username" required value={ data.Email } autofocus/>
+				</div>
+				<div class="field">
+					<label for="password">Password</label>
+					<input id="password" name="password" type="password" autocomplete="current-password" required/>
+				</div>
+				<button class="btn btn-primary btn-block" type="submit">Sign in</button>
+			</form>
+		</section>
+	}
+}

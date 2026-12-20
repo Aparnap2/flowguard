@@ -1,0 +1,14 @@
+# FlowGuard — environment and local artifacts
+.env
+.env.*
+!.env.example
+*.out
+*.test
+/flowguard
+/bin/
+/dist/
+/coverage.out
+/coverage.html
+.DS_Store
+*.log
+/tmp/

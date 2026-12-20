@@ -1,0 +1,91 @@
+package webui
+
+templ UsersPage(data UsersData) {
+	@layout(data.BaseData) {
+		<div class="page-head">
+			<div>
+				<h1>Users</h1>
+				<p class="muted">Operators who can sign in to this FlowGuard installation.</p>
+			</div>
+		</div>
+
+		<section class="card">
+			<h2>Add operator</h2>
+			<form method="post" action="/users" class="form-grid">
+				<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+				<div class="field">
+					<label for="new-email">Email</label>
+					<input id="new-email" name="email" type="email" required autocomplete="off"/>
+				</div>
+				<div class="field">
+					<label for="new-name">Display name</label>
+					<input id="new-name" name="display_name" type="text" autocomplete="off"/>
+				</div>
+				<div class="field">
+					<label for="new-role">Role</label>
+					<select id="new-role" name="role">
+						<option value="member">Member</option>
+						<option value="admin">Admin</option>
+						<option value="viewer">Viewer</option>
+						if data.IsOwner {
+							<option value="owner">Owner</option>
+						}
+					</select>
+				</div>
+				<div class="field">
+					<label for="new-password">Temporary password</label>
+					<input id="new-password" name="password" type="password" required minlength="12" autocomplete="new-password"/>
+				</div>
+				<div class="field field-action">
+					<button class="btn btn-primary" type="submit">Create user</button>
+				</div>
+			</form>
+		</section>
+
+		<section class="card">
+			<h2>Accounts</h2>
+			<table class="table">
+				<thead>
+					<tr><th>Email</th><th>Name</th><th>Role</th><th>Status</th><th>Last sign-in</th><th></th></tr>
+				</thead>
+				<tbody>
+					for _, user := range data.Users {
+						<tr>
+							<td>
+								{ user.Email }
+								if user.IsSelf {
+									<span class="tag">you</span>
+								}
+							</td>
+							<td class="muted">{ user.DisplayName }</td>
+							<td><span class="tag">{ user.Role }</span></td>
+							<td>
+								if user.Active {
+									<span class="pill pill-ok">active</span>
+								} else {
+									<span class="pill pill-off">disabled</span>
+								}
+							</td>
+							<td class="mono muted">{ user.LastLogin }</td>
+							<td class="right">
+								if !user.IsSelf {
+									<form method="post" action={ templ.URL("/users/" + user.ID + "/active") } class="inline">
+										<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+										<input type="hidden" name="active" value={ boolString(!user.Active) }/>
+										<button class="btn btn-ghost" type="submit">
+											if user.Active {
+												Disable
+											} else {
+												Enable
+											}
+										</button>
+									</form>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</section>
+	}
+}

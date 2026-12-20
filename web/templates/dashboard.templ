@@ -1,0 +1,54 @@
+package webui
+
+templ DashboardPage(data DashboardData) {
+	@layout(data.BaseData) {
+		<div class="page-head">
+			<div>
+				<h1>Overview</h1>
+				<p class="muted">Foundation health. n8n integration arrives in Milestone 2.</p>
+			</div>
+		</div>
+
+		<div class="grid">
+			<section class="card" id="system-status" hx-get="/partials/status" hx-trigger="load, every 15s" hx-swap="innerHTML">
+				@StatusPartial(data.Status)
+			</section>
+
+			<section class="card">
+				<h2>Deployment</h2>
+				<dl class="facts">
+					<dt>Version</dt><dd>{ data.Version }</dd>
+					<dt>Environment</dt><dd>{ data.Env }</dd>
+					<dt>Operators</dt><dd>{ data.UserCount }</dd>
+				</dl>
+			</section>
+		</div>
+
+		<section class="card">
+			<div class="card-head">
+				<h2>Recent activity</h2>
+				<span class="muted small">Append-only audit trail</span>
+			</div>
+			if len(data.Audit) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>When</th><th>Action</th><th>Actor</th><th>Target</th><th>IP</th></tr>
+					</thead>
+					<tbody>
+						for _, row := range data.Audit {
+							<tr>
+								<td class="mono">{ row.Time }</td>
+								<td><span class="tag">{ row.Action }</span></td>
+								<td>{ row.Actor }</td>
+								<td class="muted">{ row.Target }</td>
+								<td class="mono muted">{ row.IP }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<p class="muted">No audit events yet.</p>
+			}
+		</section>
+	}
+}

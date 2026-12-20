@@ -1,0 +1,11 @@
+package webui
+
+templ ErrorPage(data ErrorData) {
+	@layout(data.BaseData) {
+		<section class="auth-card">
+			<h1>{ data.Code }</h1>
+			<p class="muted">{ data.Message }</p>
+			<a class="btn btn-primary" href="/">Back to overview</a>
+		</section>
+	}
+}

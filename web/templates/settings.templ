@@ -1,0 +1,55 @@
+package webui
+
+templ SettingsPage(data SettingsData) {
+	@layout(data.BaseData) {
+		<div class="page-head">
+			<div>
+				<h1>Settings</h1>
+				<p class="muted">Your account and session.</p>
+			</div>
+		</div>
+
+		<div class="grid">
+			<section class="card">
+				<h2>Profile</h2>
+				<dl class="facts">
+					<dt>Email</dt><dd>{ data.User.Email }</dd>
+					<dt>Name</dt>
+					<dd>
+						if data.User.DisplayName != "" {
+							{ data.User.DisplayName }
+						} else {
+							<span class="muted">—</span>
+						}
+					</dd>
+					<dt>Role</dt><dd><span class="tag">{ string(data.User.Role) }</span></dd>
+				</dl>
+			</section>
+
+			<section class="card">
+				<h2>Session</h2>
+				<dl class="facts">
+					<dt>Started</dt><dd class="mono">{ data.SessionStarted }</dd>
+					<dt>Expires</dt><dd class="mono">{ data.SessionExpires }</dd>
+					<dt>Client</dt>
+					<dd class="muted small">
+						if data.SessionUserAgent != "" {
+							{ data.SessionUserAgent }
+						} else {
+							unknown
+						}
+					</dd>
+				</dl>
+			</section>
+		</div>
+
+		<section class="card">
+			<h2>About</h2>
+			<dl class="facts">
+				<dt>Version</dt><dd>{ data.Version }</dd>
+				<dt>Environment</dt><dd>{ data.Env }</dd>
+				<dt>Documentation</dt><dd class="muted">See docs/ in the repository for architecture, security, recovery and operations.</dd>
+			</dl>
+		</section>
+	}
+}
