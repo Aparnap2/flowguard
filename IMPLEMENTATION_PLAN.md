@@ -618,3 +618,86 @@ only registered, authorized actions. No AI/LLM on the recovery path.
 
 Recovery Center UI, circuit breakers/dependency health, worker heartbeat and
 fencing beyond recovery leases, compensation, drift detection, release work.
+
+## Milestone M7 — Recovery Center UI
+
+_Scope defined 2026-12-21. OpenSpec proposal:
+`openspec/changes/add-recovery-center-m7`. **Not started — awaiting proposal
+approval.** Preserve all M6 invariants; do not weaken classification, planning,
+persistence, lease, budget, postcondition, or reconciliation semantics for UI
+convenience._
+
+### M7.1 — Web service wiring and bounded read model
+
+- [ ] Add narrow `RecoveryService`, `ReconciliationService`, and operation query
+      interfaces to `internal/web`.
+- [ ] Wire existing recovery/reconciliation/operation services into `web.Deps`
+      from `cmd/flowguard/serve.go` without constructing duplicate service
+      instances.
+- [ ] Implement the `/recovery` queue with bounded size, deterministic order,
+      state filter, and no N+1 reconstruction; add a bounded read-only sqlc
+      query if needed (no schema migration unless justified).
+- [ ] Show explicit empty, loading, and error states.
+
+### M7.2 — Operation recovery detail and actions
+
+- [ ] Add `/recovery/{operationID}` detail showing operation identity,
+      state/version, checkpoints, safety/action/reason, immutable plans,
+      recovery attempts, reconciliation history, and transitions.
+- [ ] Add CSRF-protected action endpoints:
+  - dry-run classification (no persistence; authenticated users);
+  - create plan (owner/admin);
+  - approve plan with expected version (owner/admin);
+  - execute approved plan with request key/idempotency key (owner/admin);
+  - trigger read-only reconciliation (owner/admin).
+- [ ] Verify plan belongs to the route operation; derive actor metadata from the
+      authenticated session for every audit event.
+- [ ] Map M6 errors to safe, actionable messages (stale version, expired plan,
+      policy mismatch, conflict/lease in progress, backoff/budget/deadline,
+      conditional key required, action not registered) without internal details.
+- [ ] Preserve fail-closed behaviour: unregistered replay actions are never
+      reported as successful; reconciliation remains read-only.
+- [ ] Bound and escape displayed evidence/history; never render secrets or
+      raw internal errors.
+
+### M7.3 — Templates and navigation
+
+- [ ] Add Recovery Center queue and detail templ pages using existing typed
+      props/render helpers.
+- [ ] Add accessible forms with labels, disabled/explanatory states where
+      appropriate, and no dead controls.
+- [ ] Add Recovery navigation entry and dashboard entry point.
+- [ ] Regenerate templ and commit `*_templ.go`.
+
+### M7.4 — Tests and documentation
+
+- [ ] Handler unit tests: role matrix, anonymous redirects/HTMX 401, CSRF,
+      invalid/unknown IDs, wrong-operation plan, stale/expired/in-progress
+      errors, conditional idempotency key, actor propagation, internal-error
+      hiding.
+- [ ] Renderer tests: populated/empty/error states, escaping, bounded evidence.
+- [ ] PostgreSQL integration: plan → approve → reconcile/guarded execution via
+      web; persisted history and audit rows; viewer/member denial leaves state
+      unchanged; replay fail-closed; stale version no mutation.
+- [ ] Update `docs/guides/recovery.md` with UI workflow, permissions, and limits.
+
+### M7 acceptance gates
+
+| Gate | Requirement |
+| --- | --- |
+| Authorization | View all authenticated; mutations server-side owner/admin only |
+| CSRF | Every mutation requires valid CSRF token |
+| Engine reuse | Web uses M6 services only; no direct recovery-table writes |
+| Fail closed | Replay without executor and unknown outcomes never shown as success |
+| Bounded UI | Bounded queue/history/evidence rendering; no N+1 reads |
+| Concurrency | Stale versions/leases/conflicts surfaced safely without extra mutation |
+| Audit | Session metadata (user ID, IP, request ID) recorded in M6 audit events |
+| Tests | Unit, renderer, and PostgreSQL integration tests pass |
+| Documentation | Recovery guide and plan updated with executed evidence |
+
+### M7 out of scope (explicitly later milestones)
+
+Registering replay executors or enabling automatic side effects, circuit
+breakers/dependency health, worker heartbeat/fencing, compensation, drift
+detection, release management, alerting email/webhooks, a JSON API,
+multi-tenant authorization, and SSO/OIDC.
