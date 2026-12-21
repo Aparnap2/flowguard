@@ -38,6 +38,49 @@ type BusinessOperation struct {
 	UpdatedAt      pgtype.Timestamptz
 }
 
+type ConsistencyDiscrepancy struct {
+	ID               uuid.UUID
+	OperationID      uuid.UUID
+	EffectID         *uuid.UUID
+	Fingerprint      string
+	Provider         string
+	Category         string
+	Severity         string
+	ExpectedSummary  string
+	ObservedSummary  string
+	EvidenceRefs     []byte
+	ResolutionStatus string
+	FirstDetectedAt  pgtype.Timestamptz
+	LastDetectedAt   pgtype.Timestamptz
+	ResolvedAt       pgtype.Timestamptz
+}
+
+type ConsistencyItem struct {
+	ID             uuid.UUID
+	RunID          uuid.UUID
+	EffectID       uuid.UUID
+	Provider       string
+	EffectType     string
+	Status         string
+	VerificationID *int64
+	Provenance     []byte
+	Reason         string
+	EvaluatedAt    pgtype.Timestamptz
+}
+
+type ConsistencyRun struct {
+	ID               uuid.UUID
+	OperationID      uuid.UUID
+	Status           string
+	EvaluatorVersion string
+	TotalEffects     int32
+	ConfirmedCount   int32
+	DiscrepancyCount int32
+	UnknownCount     int32
+	Summary          string
+	EvaluatedAt      pgtype.Timestamptz
+}
+
 type Contract struct {
 	ID                 uuid.UUID
 	Name               string
