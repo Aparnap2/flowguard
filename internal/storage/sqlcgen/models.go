@@ -38,6 +38,54 @@ type BusinessOperation struct {
 	UpdatedAt      pgtype.Timestamptz
 }
 
+type CompensationAttempt struct {
+	ID                 int64
+	PlanID             uuid.UUID
+	OperationID        uuid.UUID
+	EffectID           uuid.UUID
+	IdempotencyKey     string
+	Status             string
+	ExternalRef        string
+	VerificationStatus string
+	ErrorMessage       string
+	ExecutedBy         *uuid.UUID
+	ExecutedAt         pgtype.Timestamptz
+}
+
+type CompensationContract struct {
+	ID                 uuid.UUID
+	Provider           string
+	EffectType         string
+	Version            int32
+	ActionName         string
+	Reversible         bool
+	RequiresApproval   bool
+	PreconditionState  []byte
+	PostconditionState []byte
+	CreatedAt          pgtype.Timestamptz
+}
+
+type CompensationPlan struct {
+	ID              uuid.UUID
+	OperationID     uuid.UUID
+	EffectID        uuid.UUID
+	ContractID      uuid.UUID
+	ContractVersion int32
+	IdempotencyKey  string
+	Parameters      []byte
+	ParametersHash  string
+	Status          string
+	Version         int32
+	ProposedBy      *uuid.UUID
+	ApprovedBy      *uuid.UUID
+	ApprovedAt      pgtype.Timestamptz
+	ExpiresAt       pgtype.Timestamptz
+	Reason          string
+	ErrorMessage    string
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+}
+
 type ConsistencyDiscrepancy struct {
 	ID               uuid.UUID
 	OperationID      uuid.UUID

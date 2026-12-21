@@ -1,14 +1,17 @@
 # FlowGuard
 
-**Reliability and maintenance control plane for [n8n](https://n8n.io).**
+**Reliability, verification, and safe recovery control plane for [n8n](https://n8n.io).**
 
 n8n tells you whether an execution finished. FlowGuard answers the question that
 matters next: **did the business process actually complete correctly?**
 
 FlowGuard connects to your existing, self-hosted n8n through its public API,
-durably stores execution evidence, verifies business outcomes against
-**Workflow Contracts**, and keeps an auditable record of what happened. It never
-replaces n8n and never edits your workflows.
+persists inbound events durably before acknowledging delivery, correlates
+executions into **Business Operations**, verifies outcomes with **Workflow
+Contracts** and read-only **External State Verification**, detects cross-system
+discrepancies, and provides fail-closed **Recovery** and **Opt-In Compensation**
+with an append-only audit trail. It never replaces n8n and never edits your
+workflows.
 
 ## The problem
 
@@ -24,7 +27,7 @@ Execution status is not business success. FlowGuard treats them as different
 facts and keeps `unknown` distinct from `failed` so a lost response never
 triggers a second side effect.
 
-## 60-second demo
+## 60-second quick start
 
 ```bash
 git clone https://github.com/Aparnap2/flowguard.git
@@ -37,170 +40,113 @@ open http://localhost:8080
 Sign in with the bootstrap owner from `.env`
 (`FLOWGUARD_BOOTSTRAP_ADMIN_EMAIL` / `FLOWGUARD_BOOTSTRAP_ADMIN_PASSWORD`),
 open **n8n**, add your instance URL and an n8n API key, press **Test
-connection**, then **Sync now**. Workflows and recent execution metadata appear
-in seconds.
+connection**, then **Sync now**.
 
-A narrated demo recording is tracked in the delivery plan; the screenshots
-below are captured from the running application.
+## Screenshots (captured from the running app)
 
-## Screenshots and architecture
+Real screenshots only — never mockups presented as product. See
+[`docs/screenshots/`](docs/screenshots/) for capture rules.
 
-| Screen | Status |
-| --- | --- |
-| [Dashboard](docs/screenshots/dashboard.png) | ✅ captured from the running app |
-| [n8n instances](docs/screenshots/instances.png) | ✅ captured |
-| [Instance detail: workflows + executions](docs/screenshots/instance-detail.png) | ✅ captured |
-| Test Lab | ⏳ pending (Milestone 3) |
-| Failure debugging view | ⏳ pending (Milestone 4) |
-| Recovery review view | ⏳ pending (Milestone 4) |
+### Dashboard
+![FlowGuard Dashboard](docs/screenshots/dashboard.png)
 
-See [`docs/screenshots/`](docs/screenshots/) for the asset list and capture rules
-(real screenshots only, never mockups presented as product).
+### n8n Instances
+![FlowGuard n8n Instances](docs/screenshots/instances.png)
+
+### Instance Detail (Workflows + Executions)
+![FlowGuard Instance Detail](docs/screenshots/instance-detail.png)
+
+> Screenshots for the newly added **Contracts & Test Lab (`/contracts`)**,
+> **Event Inbox (`/events`)**, **Business Operations (`/operations`)**,
+> **Consistency Center (`/consistency`)**, and **Recovery Center (`/recovery`)**
+> pages have not been re-captured from the running container yet.
+
+## Architecture
+
+One Go binary, one PostgreSQL 17 database, no Python runtime, no Redis for
+FlowGuard, no SPA, and no AI on the recovery or compensation execution path.
 
 ```mermaid
 flowchart LR
-    U[Browser<br/>HTMX + templ] -->|HTTP| W
-    N[Customer-owned n8n<br/>public API /api/v1] -->|poll metadata| I
-    subgraph FG[FlowGuard Go binary]
-        W[web] --> A[auth]
-        W --> D[domain services]
-        A --> S[storage<br/>pgx · sqlc · goose]
-        D --> S
-        D --> E[evaluator<br/>Go interface · built-ins]
-        I[ingestion] --> S
-        J[jobs<br/>River] --> S
-        D --> O[observability<br/>slog · metrics]
-    end
-    S --> PG[(PostgreSQL<br/>state · inbox · jobs · audit)]
-    E -. optional opt-in .-> L[LLM judge provider<br/>never on the critical path]
+    U[Browser<br/>templ + HTMX 2] -->|HTTP + CSRF| W[web / Operator Console]
+    N[Customer-owned n8n<br/>public API /api/v1] -->|poll metadata| N8N[n8n client + SSRF guard]
+    E[Inbound Events] -->|persist-before-ack| EV[event_inbox<br/>M3]
+    EV -->|FOR UPDATE SKIP LOCKED| CO[correlation adapter<br/>M5]
+    CO --> OP[business_operations<br/>M4]
+    OP --> CT[contracts + evaluator<br/>Test Lab]
+    OP --> VR[external_effects + verifier<br/>M8 read-only]
+    VR --> CS[consistency + discrepancies<br/>M9 read-only]
+    OP --> RC[recovery + reconciliation<br/>M6 / M7]
+    VR --> CP[opt-in compensation<br/>M10]
+    W --> AU[auth + RBAC + audit]
+    W --> EV
+    W --> OP
+    W --> CS
+    W --> CT
+    W --> RC
+    N8N --> PG[(PostgreSQL 17<br/>state · inbox · jobs · audit)]
+    EV --> PG
+    OP --> PG
+    CT --> PG
+    VR --> PG
+    CS --> PG
+    RC --> PG
+    CP --> PG
 ```
 
-One Go binary, one PostgreSQL database, no Python runtime, no Redis, no SPA.
+### Operator traceability flow
 
-## Quick install
-
-Requirements: Docker with Compose v2 (the app container is the supported
-deployment), or Go 1.27 + PostgreSQL 17 for local development.
-
-```bash
-make env        # .env from .env.example with generated secrets
-make up         # build and start app + database
-curl -sf http://localhost:8080/healthz && echo ok
+```mermaid
+flowchart LR
+    A[Event Inbox<br/>/events] --> B[Business Operation<br/>/operations/id]
+    B --> C[Checkpoints &<br/>n8n Executions]
+    C --> D[External Effects<br/>M8 read-only verify]
+    D --> E[Consistency Center<br/>/consistency · M9]
+    B --> F[Recovery Center<br/>/recovery/id · M7]
+    D --> G[Opt-In Compensation<br/>M10]
 ```
 
-- `FLOWGUARD_ENCRYPTION_KEY` is required once you store n8n credentials; `make env`
-  generates it. Changing it makes stored API keys unreadable (re-enter them).
-- The first start applies embedded migrations and creates the owner only when no
-  owner exists.
-- Configuration reference: [`docs/operations/runbook.md`](docs/operations/runbook.md).
+## Available capabilities (M1–M10)
 
-Local development without the app container:
+| Milestone | Capability | Status |
+| --- | --- | --- |
+| **M1** | Foundation: Go 1.27.5, `chi`, `templ` + HTMX 2, PostgreSQL 17 (`pgx`/`sqlc`/`goose`), bcrypt auth, hashed opaque sessions, signed double-submit CSRF, RBAC (`owner`/`admin`/`member`/`viewer`), append-only `audit_events`, `/healthz`, `/readyz`, `/metrics`, Docker Compose, CI | ✅ Verified |
+| **M2** | n8n integration: AES-256-GCM secret box, SSRF resolve-then-dial guard, bounded retries + circuit breaker, River periodic sync, `/instances` UI | ✅ Verified (live n8n 3.4.3) |
+| **Contracts** | Versioned immutable contracts (`FOR UPDATE` locking), atomic run/result/audit persistence, version-scoped regression baseline, Go `internal/evaluator`, `/contracts` Test Lab UI | ✅ Verified |
+| **M3** | Durable Event Ingestion: `event_inbox`, persist-before-ack, `UNIQUE(source, source_instance_id, source_event_id)`, `FOR UPDATE SKIP LOCKED`, exponential backoff + jitter, stale lease recovery, dead-letter reprocess | ✅ Verified |
+| **M4** | Business Operation Model: `business_operations`, `operation_events`, `operation_checkpoints`, append-only `operation_transitions`, optimistic locking, honest `EvaluateCompletion` | ✅ Verified |
+| **M5** | n8n Execution Integration: `internal/correlation` adapter (`execution.succeeded` → `verifying`, never `verified`; `timeout`/`unknown` → `unknown`) | ✅ Verified |
+| **M6** | Recovery & Reconciliation Engine: deterministic fail-closed planner, immutable plans, lease-guarded executor, read-only `checkpoint-evidence/v1` reconciliation scheduler | ✅ Verified |
+| **M7** | Recovery Center UI (`/recovery`, `/recovery/{operationID}`) with explicit verification-scope disclosures (ADR 0004) | ✅ Verified |
+| **Console** | Operator Console UI: upgraded `/` Overview, `/events` Event Inbox, `/operations` Explorer & timeline, `/consistency` Consistency Center | ✅ Verified |
+| **M8** | External State Verification: typed `external_effects`, read-only `Verifier` adapters, `confirmed`/`absent`/`conflicting`/`unknown` (timeout never treated as `absent`) | ✅ Verified |
+| **M9** | Cross-System Consistency: immutable `consistency_runs`, `consistency_items` with provenance, configurable freshness, deduplicated fingerprinted discrepancies | ✅ Verified |
+| **M10** | Explicit Opt-In Compensation: versioned `compensation_contracts`, irreversible refusal, hash-bound expiring approvals, fail-closed executor, independent post-verification | ✅ Verified |
+
+### Planned next
+- **M11** — Bounded drift detection & scheduled cross-system consistency scans.
+- **M12** — Deterministic failure-injection lab with durable provider side-effect ledgers (measuring duplicate-side-effect and false-success rates).
+- Fresh screenshots for `/contracts`, `/events`, `/operations`, `/consistency`, `/recovery` + demo recording.
+
+## Local development
 
 ```bash
 make db-up      # disposable PostgreSQL on 127.0.0.1:55432
 make migrate
 make dev        # run FlowGuard on :8080
-make check      # fmt + vet + lint + unit + integration gates
+make generate   # regenerate templ + sqlc outputs
+make check      # fmt + vet + lint + unit + PostgreSQL integration gates
 ```
 
-## First workflow tutorial
+## Documentation
 
-1. In n8n, create a key under **Settings → n8n API** with read access to
-   workflows and executions (`workflow:read/list`, `execution:read/list`).
-2. Make sure n8n is reachable from FlowGuard (same Docker network, or a private
-   address; loopback and private ranges are allowed by the SSRF policy while
-   metadata/link-local ranges are blocked).
-3. Sign in to FlowGuard → **n8n** → fill **Name**, **Base URL**
-   (`http://your-n8n:5678`) and the **API key** → **Save instance**.
-4. Press **Test connection** (status becomes `connected`) and **Sync now**.
-5. Trigger a workflow in n8n, sync again, and open the execution in the instance
-   detail page.
-6. Attaching a Workflow Contract and running it in the Test Lab arrives in
-   Milestone 3; today's evaluator package already implements the deterministic
-   assertions it will use.
+- [Documentation index](docs/README.md)
+- [Engineering & OSS acceptance audit](docs/operations/acceptance-audit.md)
+- [Recovery & verification scope guide](docs/guides/recovery.md)
+- [Verification scope ADR (0004)](docs/engineering-decisions/0004-verification-scope-and-external-ambiguity.md)
+- [Roadmap](docs/roadmap.md)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
 
-## Core features
+## License
 
-**Available now**
-
-- Register n8n instances with API keys encrypted at rest (AES-256-GCM, bound to
-  the instance ID) and never displayed again.
-- Workflow discovery and inventory (active state, version IDs, presence).
-- Execution metadata polling with cursor pagination, overlap windows and
-  idempotent storage.
-- Connection health classification: `connected`, `auth_failed`, `unreachable`,
-  `incompatible`.
-- Durable background syncs with River (bounded retries, timeouts, circuit
-  breaker in the n8n client).
-- Go evaluator interface with JSON Schema, exact, regex and business-rule
-  assertions plus an optional LLM-as-judge interface.
-- Session auth (bcrypt, hashed opaque sessions), CSRF, login throttling,
-  role-based access and an append-only audit trail.
-- Hardened single-container deployment with health/readiness/metrics endpoints.
-
-**Planned**
-
-- Workflow Contracts, fixtures and the Test Lab (M3).
-- Failure classification, incident diagnosis and reliability monitoring (M4).
-- Recovery Assistant with replay-safety classification and human approval (M4).
-- Maintenance backlog, cost/outcome reporting and exports (M4+).
-- Optional LLM-as-judge provider (M5).
-
-## Architecture and design decisions
-
-- **Modular monolith** in one Go binary (`cmd/flowguard`, `internal/...`) with
-  PostgreSQL as the only stateful dependency.
-- **Polling-first**: n8n's public API has no push subscription for executions,
-  so FlowGuard polls and stores idempotently.
-- **Metadata-first evidence**: execution payloads are never fetched by default
-  (`includeData=false`), limiting cost and privacy exposure.
-- **Fail closed**: no pass on an unevaluable rule, no false success when a
-  transaction fails.
-- **At-least-once jobs, business-level idempotency**: unique constraints and
-  transactions own the invariants, never the queue.
-
-Full details: [`docs/architecture/overview.md`](docs/architecture/overview.md),
-[`docs/domain-model.md`](docs/domain-model.md),
-[`docs/architecture/data-model.md`](docs/architecture/data-model.md),
-[`docs/architecture/fmea.md`](docs/architecture/fmea.md) and the decision records in
-[`docs/decisions/`](docs/decisions/).
-
-## Security and data handling
-
-- n8n API keys are encrypted at rest, decrypted only for one operation, and
-  never logged or rendered.
-- SSRF guard checks the resolved address and the connected address, blocks
-  metadata/link-local/multicast, disables environment proxies, caps response
-  size and timeouts.
-- Session tokens are opaque and stored only as SHA-256 hashes; CSRF uses signed
-  double-submit tokens; login is rate-limited; audit rows are append-only.
-- Execution data is metadata-first; no payloads are copied by default.
-- Security details: [`docs/architecture/security.md`](docs/architecture/security.md),
-  [`docs/architecture/threat-model.md`](docs/architecture/threat-model.md).
-
-## Roadmap
-
-| Milestone | Capability | Status |
-| --- | --- | --- |
-| 1 | Foundation: Go app, templ + HTMX UI, PostgreSQL, auth, deployment, CI | ✅ |
-| 2 | n8n integration: instance registration, discovery, execution polling, durable jobs | 🔄 UI + polling + River done; fixtures/demo pending |
-| 3 | Test Lab: contracts, fixtures, assertions, regression reports | ⏳ |
-| 4 | Reliability: failure classification, diagnosis, recovery, reports | ⏳ |
-| 5 | Optional AI evaluation (LLM-as-judge provider) | ⏳ |
-| 6 | Distribution: docs, demo environment, release | ⏳ |
-
-Detailed milestones: [`docs/roadmap.md`](docs/roadmap.md) and
-[`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md).
-
-## Contributing
-
-- Go 1.27, `make check` before every push (fmt, vet, lint, unit, PostgreSQL
-  integration tests).
-- Conventional Commits, one logical change per commit, feature branches, squash
-  merge.
-- Regenerate templ/sqlc output with `make generate`; never hand-edit generated
-  files.
-- No secrets in code, tests, logs or commits.
-- Open an issue or a draft PR with the problem, the change and the test evidence.
-
-Licensed under Apache-2.0 (see [`LICENSE`](LICENSE)).
+Apache-2.0 — see [`LICENSE`](LICENSE).
