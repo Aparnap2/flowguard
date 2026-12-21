@@ -189,6 +189,65 @@ type OperationTransition struct {
 	OccurredAt  pgtype.Timestamptz
 }
 
+type ReconciliationAttempt struct {
+	ID             uuid.UUID
+	OperationID    uuid.UUID
+	Strategy       string
+	Status         string
+	Outcome        string
+	Expected       []byte
+	Observed       []byte
+	Detail         string
+	Attempt        int32
+	LeaseOwner     string
+	LeaseExpiresAt pgtype.Timestamptz
+	StartedAt      pgtype.Timestamptz
+	CompletedAt    pgtype.Timestamptz
+}
+
+type RecoveryAttempt struct {
+	ID                     uuid.UUID
+	OperationID            uuid.UUID
+	PlanID                 *uuid.UUID
+	RequestKey             string
+	SourceOperationVersion int32
+	PolicyVersion          string
+	Safety                 string
+	Action                 string
+	Status                 string
+	DecisionReason         string
+	EvidenceRefs           []byte
+	ErrorClass             string
+	Initiator              string
+	CorrelationID          string
+	LeaseOwner             string
+	LeaseExpiresAt         pgtype.Timestamptz
+	StartedAt              pgtype.Timestamptz
+	CompletedAt            pgtype.Timestamptz
+}
+
+type RecoveryPlan struct {
+	ID                     uuid.UUID
+	OperationID            uuid.UUID
+	OperationVersion       int32
+	ContractVersionID      *uuid.UUID
+	Safety                 string
+	Action                 string
+	Status                 string
+	DecisionReason         string
+	EvidenceRefs           []byte
+	PolicyVersion          string
+	LastVerifiedCheckpoint string
+	PendingCheckpoints     []byte
+	ContentHash            string
+	Version                int32
+	CreatedAt              pgtype.Timestamptz
+	ExpiresAt              pgtype.Timestamptz
+	ApprovedBy             string
+	ApprovedAt             pgtype.Timestamptz
+	UpdatedAt              pgtype.Timestamptz
+}
+
 type Session struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID
