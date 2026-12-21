@@ -122,3 +122,82 @@ migrations idempotently, and verifies core tables.
 6. If a job is terminally failed: inspect `job_failures`, fix the cause, then
    reprocess explicitly (never automatically).
 7. Record the incident and the actions taken in the audit log.
+
+## 10. Recovery and reconciliation engine (M6)
+
+M6 adds deterministic, fail-closed recovery planning and bounded read-only
+reconciliation. No AI/LLM is on the recovery path, and the planner is strictly
+separated from execution. See the ADRs in `docs/engineering-decisions/` for the
+rationale behind these boundaries.
+
+### Safety classification and planning
+
+`internal/recovery` classifies an operation from its durable state, checkpoint
+status/replay-safety/evidence, and contract validity. Missing, unrecognised or
+contradictory evidence resolves to `unknown`; it never resolves to `safe`.
+
+| Safety | Meaning | Planned action |
+| --- | --- | --- |
+| `safe` | replay has no unverified external side effect (or none started) | `resume_from_checkpoint`, `retry_idempotent_step`, or `wait_for_dependency` |
+| `conditional` | replay needs a verified idempotency key and approval | `require_human_approval` |
+| `unsafe` | an irreversible/verified effect is already confirmed | `manual_intervention` |
+| `unknown` | state or evidence is ambiguous/insufficient | `reconcile_external_state` |
+| terminal operation | already verified/failed/rejected | `reject_recovery` |
+
+Plans are immutable snapshots pinned to operation version, contract version,
+policy version, and content hash. A plan has a bounded TTL (default 15 min) and
+expires rather than executing late. Only one live plan may exist per operation.
+
+### Guarded execution
+
+`internal/recovery/service.go` executes only approved, unexpired plans whose
+operation version and re-classified decision still match the pinned hash.
+
+- Replay actions require a registered executor; the default registry is empty,
+  so replay fails closed (`action not registered`) until an executor is
+  explicitly wired.
+- `conditional` plans additionally require a caller-supplied idempotency key.
+- `reconcile_external_state` delegates to the read-only reconciler.
+- Each attempt has its own durable identity, request key, lease owner/expiry,
+  and bounded retry budget (default 5 total, 3 per action). Expired leases are
+  abandoned, remain in history, and still consume budget.
+- Success is recorded only after an independent postcondition check; executor
+  errors, timeouts, and failed verifications are recorded as failed attempts.
+- Attempt history, terminal rows, and plan content are protected by PostgreSQL
+  triggers; deletion is rejected. Original operation history is never
+  overwritten.
+
+Operator meaning for failures: `plan is stale` means state or evidence changed
+after planning; re-run dry-run and create a new plan. `plan is not approved`
+requires approval; an expired plan requires a fresh plan. A failed plan is
+terminal; create a replacement plan if the budget allows. `recovery attempt
+already in progress` means another worker owns the lease.
+
+### Reconciliation
+
+`internal/reconciliation` is read-only by default and reports one of
+`verified`, `mismatch`, `inconclusive`, or `unavailable`. Inconclusive,
+unavailable, mismatch, and unknown outcomes never transition an operation to
+success or failure; only an independently verified strategy outcome may apply a
+guarded transition to `verified`.
+
+The built-in `checkpoint-evidence/v1` strategy supports `n8n.*` operation types
+and requires every checkpoint to be completed with evidence before returning
+`verified`. It performs no external calls; missing checkpoints or errors yield
+inconclusive/unavailable. Evidence documents are bounded to 64 KiB, attempts
+default to max 3 with backoff, max duration 30 min, and total batch size 25.
+The River periodic job `reconciliation.scan` runs every 2 minutes by default
+(disable by constructing the client without a scanner via `jobs.New`).
+
+### Persistence and operational limits
+
+Migration `0006_recovery_attempts.sql` adds `recovery_plans`,
+`recovery_attempts`, and `reconciliation_attempts` with partial unique indexes
+for one active plan/attempt/reconciliation per operation, unique request keys,
+and append-only/immutability triggers. Audit events are written in the same
+transaction as plan/attempt changes.
+
+Out of scope for M6 (later milestones): Recovery Center UI, circuit breakers,
+compensation/drift detection/release workflows, and any automatic replay
+executor. Nor is reconciliation a guarantee that external systems are reachable
+or that unregistered operation types can be verified.

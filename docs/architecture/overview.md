@@ -61,7 +61,8 @@ internal/
 ├── execution/            execution records & reconciliation (planned)
 ├── testing/              contracts, fixtures, orchestration, assertions (planned M3)
 ├── jobs/                 River workers & periodic scheduler (M2)
-├── recovery/             classification, replay safety, recovery plans (planned M4)
+├── recovery/             deterministic classification, planning, guarded execution (M6)
+├── reconciliation/       read-only evidence strategies & bounded scan (M6)
 ├── validation/           input/contract schema validation (planned)
 ├── evaluator/            Go Evaluator interface + schema/exact/regex/business-rule
 │                         evaluators + optional LLM judge interface

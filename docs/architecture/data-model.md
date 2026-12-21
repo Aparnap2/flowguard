@@ -123,6 +123,21 @@ retention limit.
 River's own tables plus a FlowGuard `job_failures` table for terminal failures
 (dead-letter equivalent, since River's DLQ is a Pro feature).
 
+### `recovery_plans` / `recovery_attempts` / `reconciliation_attempts` (M6)
+
+`recovery_plans` stores immutable decision snapshots (operation/contract
+versions, safety, action, reason, evidence refs, policy version, content hash,
+expiry, status) with optimistic versioning and a partial unique index allowing
+one live plan per operation. `recovery_attempts` stores append-only execution
+history (own identity referencing the original operation, request key, lease
+owner/expiry, status, error class) with partial unique indexes for one active
+attempt per operation and one row per non-empty request key. Triggers reject
+plan content edits/deletes and any deletion or rewrite of terminal attempts.
+`reconciliation_attempts` similarly records bounded read-only inspections
+(strategy, outcome, expected/observed JSON evidence, attempt number, lease) with
+one active inspection per operation. All three tables write audit events in the
+same transaction as state changes.
+
 ## 3. Integrity rules
 
 1. Identity and deduplication are enforced by **unique constraints**, never by
