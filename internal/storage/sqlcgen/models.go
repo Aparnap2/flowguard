@@ -109,6 +109,35 @@ type EventInbox struct {
 	UpdatedAt           pgtype.Timestamptz
 }
 
+type ExternalEffect struct {
+	ID                 uuid.UUID
+	OperationID        uuid.UUID
+	CheckpointName     string
+	Provider           string
+	EffectType         string
+	IdempotencyKey     string
+	ExternalRef        string
+	ExpectedState      []byte
+	VerificationStatus string
+	LastVerifiedAt     pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}
+
+type ExternalVerification struct {
+	ID            int64
+	EffectID      uuid.UUID
+	OperationID   uuid.UUID
+	Provider      string
+	Status        string
+	ObservedRef   string
+	ObservedState []byte
+	Discrepancy   string
+	Reason        string
+	ErrorMessage  string
+	VerifiedAt    pgtype.Timestamptz
+}
+
 type N8nExecution struct {
 	ID                 uuid.UUID
 	InstanceID         uuid.UUID
