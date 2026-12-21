@@ -30,9 +30,160 @@ type LoginData struct {
 // DashboardData backs the overview page.
 type DashboardData struct {
 	BaseData
-	Status    StatusView
-	Audit     []AuditRow
-	UserCount int
+	Status          StatusView
+	Audit           []AuditRow
+	UserCount       int
+	EventStats      *EventStatsView
+	OpenDiscrepancy int
+	HasConsoleStats bool
+}
+
+// EventStatsView summarizes durable event inbox counts.
+type EventStatsView struct {
+	Received      int64
+	Processing    int64
+	RetryWait     int64
+	Processed     int64
+	DeadLetter    int64
+	OldestPending string
+	LastProcessed string
+}
+
+// EventsData backs the Event Inbox page.
+type EventsData struct {
+	BaseData
+	Stats        EventStatsView
+	Events       []EventRow
+	StatusFilter string
+	CanReprocess bool
+}
+
+// EventRow is a display projection of an InboundEvent.
+type EventRow struct {
+	ID            string
+	Source        string
+	InstanceID    string
+	SourceEventID string
+	EventType     string
+	WorkflowID    string
+	ExecutionID   string
+	Status        string
+	StatusClass   string
+	Attempts      int
+	MaxAttempts   int
+	NextAttemptAt string
+	LastError     string
+	ReceivedAt    string
+	CanReprocess  bool
+}
+
+// OperationsData backs the Business Operations Explorer list page.
+type OperationsData struct {
+	BaseData
+	Operations  []OperationListRow
+	StateFilter string
+}
+
+// OperationListRow is a display projection of a BusinessOperation.
+type OperationListRow struct {
+	ID             string
+	OperationType  string
+	BusinessKey    string
+	State          string
+	StateClass     string
+	Version        int
+	OutcomeSummary string
+	UpdatedAt      string
+}
+
+// OperationDetailData backs the full traceable BusinessOperation detail page.
+type OperationDetailData struct {
+	BaseData
+	Operation   OperationListRow
+	Events      []OperationEventRow
+	Checkpoints []OperationCheckpointRow
+	Effects     []ExternalEffectRow
+	Consistency []ConsistencyRunRow
+	Discrepancy []DiscrepancyRow
+	Transitions []OperationTransitionRow
+}
+
+// OperationEventRow is a correlated event/execution row.
+type OperationEventRow struct {
+	EventID     string
+	WorkflowID  string
+	ExecutionID string
+	LinkedAt    string
+}
+
+// OperationCheckpointRow is a checkpoint row.
+type OperationCheckpointRow struct {
+	Name         string
+	Status       string
+	StatusClass  string
+	ExternalRef  string
+	ReplaySafety string
+	Evidence     string
+	VerifiedAt   string
+}
+
+// ExternalEffectRow is a display projection of an M8 ExternalEffect.
+type ExternalEffectRow struct {
+	ID             string
+	CheckpointName string
+	Provider       string
+	EffectType     string
+	IdempotencyKey string
+	ExternalRef    string
+	Status         string
+	StatusClass    string
+	LastVerifiedAt string
+}
+
+// ConsistencyRunRow is a display projection of an M9 ConsistencyRun.
+type ConsistencyRunRow struct {
+	ID               string
+	Status           string
+	StatusClass      string
+	EvaluatorVersion string
+	TotalEffects     int
+	ConfirmedCount   int
+	DiscrepancyCount int
+	UnknownCount     int
+	Summary          string
+	EvaluatedAt      string
+}
+
+// ConsistencyData backs the Consistency Center page.
+type ConsistencyData struct {
+	BaseData
+	Discrepancies []DiscrepancyRow
+}
+
+// DiscrepancyRow is a display projection of a fingerprinted discrepancy.
+type DiscrepancyRow struct {
+	ID               string
+	OperationID      string
+	Provider         string
+	Category         string
+	Severity         string
+	SeverityClass    string
+	ExpectedSummary  string
+	ObservedSummary  string
+	EvidenceRefs     string
+	ResolutionStatus string
+	FirstDetectedAt  string
+	LastDetectedAt   string
+}
+
+// OperationTransitionRow is an append-only state transition row.
+type OperationTransitionRow struct {
+	FromState  string
+	ToState    string
+	StateClass string
+	Reason     string
+	Actor      string
+	OccurredAt string
 }
 
 // StatusView is the health snapshot rendered by the status partial.

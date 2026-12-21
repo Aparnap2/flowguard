@@ -12,7 +12,9 @@ import (
 
 	"github.com/Aparnap2/flowguard/internal/auth"
 	"github.com/Aparnap2/flowguard/internal/config"
+	"github.com/Aparnap2/flowguard/internal/consistency"
 	"github.com/Aparnap2/flowguard/internal/contract"
+	"github.com/Aparnap2/flowguard/internal/events"
 	"github.com/Aparnap2/flowguard/internal/jobs"
 	"github.com/Aparnap2/flowguard/internal/n8n"
 	"github.com/Aparnap2/flowguard/internal/observability"
@@ -21,6 +23,7 @@ import (
 	"github.com/Aparnap2/flowguard/internal/recovery"
 	"github.com/Aparnap2/flowguard/internal/secret"
 	"github.com/Aparnap2/flowguard/internal/storage"
+	"github.com/Aparnap2/flowguard/internal/verification"
 	"github.com/Aparnap2/flowguard/internal/web"
 )
 
@@ -87,6 +90,18 @@ func runServe(_ []string) error {
 	if err != nil {
 		return err
 	}
+	eventService, err := events.NewService(store, logger, events.Config{})
+	if err != nil {
+		return err
+	}
+	verificationService, err := verification.NewService(store, logger, verification.DefaultVerifyTimeout)
+	if err != nil {
+		return err
+	}
+	consistencyService, err := consistency.NewService(store, logger, consistency.Config{})
+	if err != nil {
+		return err
+	}
 
 	// Recovery planning is deterministic and separate from execution. No replay
 	// executors are registered by default, so replay actions fail closed until a
@@ -138,6 +153,9 @@ func runServe(_ []string) error {
 		Recovery:       recoveryService,
 		Reconciliation: reconcileService,
 		RecoveryQueue:  store,
+		Events:         eventService,
+		Verification:   verificationService,
+		Consistency:    consistencyService,
 		Version:        version,
 		Commit:         commit,
 	})

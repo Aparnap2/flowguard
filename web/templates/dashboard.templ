@@ -1,11 +1,13 @@
 package webui
 
+import "strconv"
+
 templ DashboardPage(data DashboardData) {
 	@layout(data.BaseData) {
 		<div class="page-head">
 			<div>
 				<h1>Overview</h1>
-				<p class="muted">Platform health, connected n8n instances and recent operator activity.</p>
+				<p class="muted">Platform health, durable event inbox, cross-system consistency and recent operator activity.</p>
 			</div>
 		</div>
 
@@ -14,20 +16,50 @@ templ DashboardPage(data DashboardData) {
 				@StatusPartial(data.Status)
 			</section>
 
-			<section class="card">
-				<h2>Deployment</h2>
-				<dl class="facts">
-					<dt>Version</dt><dd>{ data.Version }</dd>
-					<dt>Environment</dt><dd>{ data.Env }</dd>
-					<dt>Operators</dt><dd>{ data.UserCount }</dd>
-				</dl>
-			</section>
+			if data.EventStats != nil {
+				<section class="card">
+					<h2>Event Inbox</h2>
+					<dl class="facts">
+						<dt>Pending / received</dt><dd class="mono">{ strconv.FormatInt(data.EventStats.Received, 10) }</dd>
+						<dt>Retry wait</dt><dd class="mono">{ strconv.FormatInt(data.EventStats.RetryWait, 10) }</dd>
+						<dt>Dead letter</dt><dd class="mono">{ strconv.FormatInt(data.EventStats.DeadLetter, 10) }</dd>
+						<dt>Processed</dt><dd class="mono">{ strconv.FormatInt(data.EventStats.Processed, 10) }</dd>
+					</dl>
+					<div class="page-actions stack">
+						<a class="btn btn-ghost" href="/events">Open Event Inbox</a>
+					</div>
+				</section>
+			}
 
-			<section class="card">
-				<h2>Recovery Center</h2>
-				<p class="muted small">Review operations needing attention, preview deterministic recovery decisions, and inspect durable history.</p>
-				<a class="btn btn-primary" href="/recovery">Open Recovery Center</a>
-			</section>
+			if data.HasConsoleStats {
+				<section class="card">
+					<h2>Consistency &amp; Recovery</h2>
+					<dl class="facts">
+						<dt>Open discrepancies</dt><dd class="mono">{ strconv.Itoa(data.OpenDiscrepancy) }</dd>
+						<dt>Operators</dt><dd>{ data.UserCount }</dd>
+						<dt>Version</dt><dd>{ data.Version }</dd>
+					</dl>
+					<div class="page-actions stack">
+						<a class="btn btn-ghost" href="/consistency">Consistency</a>
+						<a class="btn btn-primary" href="/recovery">Recovery Center</a>
+					</div>
+				</section>
+			} else {
+				<section class="card">
+					<h2>Deployment</h2>
+					<dl class="facts">
+						<dt>Version</dt><dd>{ data.Version }</dd>
+						<dt>Environment</dt><dd>{ data.Env }</dd>
+						<dt>Operators</dt><dd>{ data.UserCount }</dd>
+					</dl>
+				</section>
+
+				<section class="card">
+					<h2>Recovery Center</h2>
+					<p class="muted small">Review operations needing attention, preview deterministic recovery decisions, and inspect durable history.</p>
+					<a class="btn btn-primary" href="/recovery">Open Recovery Center</a>
+				</section>
+			}
 		</div>
 
 		<section class="card">

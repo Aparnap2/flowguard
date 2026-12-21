@@ -157,6 +157,22 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		Audit:     rows,
 		UserCount: len(users),
 	}
+	if s.events != nil {
+		if st, sErr := s.events.Stats(ctx); sErr == nil {
+			v := eventStatsView(st)
+			data.EventStats = &v
+		} else {
+			s.log.ErrorContext(ctx, "dashboard event stats", "error", sErr)
+		}
+	}
+	if s.consistency != nil {
+		if discs, dErr := s.consistency.ListOpenDiscrepancies(ctx, consoleListLimit); dErr == nil {
+			data.OpenDiscrepancy = len(discs)
+			data.HasConsoleStats = true
+		} else {
+			s.log.ErrorContext(ctx, "dashboard discrepancy stats", "error", dErr)
+		}
+	}
 	s.renderPage(w, r, http.StatusOK, webui.DashboardPage(data))
 }
 
@@ -405,6 +421,8 @@ func flashMessage(code string) string {
 		return "Contract run passed."
 	case "contract-run-failed":
 		return "Contract run failed; see rule results below."
+	case "event-reprocessed":
+		return "Dead-letter event requeued for processing."
 	case "recovery-plan-created":
 		return "Recovery plan created. Review and approve it before execution."
 	case "recovery-plan-approved":

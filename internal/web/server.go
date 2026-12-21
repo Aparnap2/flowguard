@@ -17,6 +17,7 @@ import (
 	"github.com/Aparnap2/flowguard/internal/config"
 	"github.com/Aparnap2/flowguard/internal/contract"
 	"github.com/Aparnap2/flowguard/internal/domain"
+	"github.com/Aparnap2/flowguard/internal/events"
 	"github.com/Aparnap2/flowguard/internal/n8n"
 	"github.com/Aparnap2/flowguard/internal/observability"
 	"github.com/Aparnap2/flowguard/internal/recovery"
@@ -85,6 +86,24 @@ type RecoveryQueue interface {
 	ListRecoveryQueue(ctx context.Context, state domain.OperationState, limit int) ([]domain.RecoveryQueueItem, error)
 }
 
+// EventService is the durable Event Inbox surface. It is satisfied by *events.Service.
+type EventService interface {
+	Stats(ctx context.Context) (domain.EventStats, error)
+	List(ctx context.Context, status domain.EventStatus, limit int) ([]domain.InboundEvent, error)
+	Reprocess(ctx context.Context, actor events.Actor, id uuid.UUID) (domain.InboundEvent, error)
+}
+
+// VerificationService is the read-only external-effects surface. It is satisfied by *verification.Service.
+type VerificationService interface {
+	ListByOperation(ctx context.Context, opID uuid.UUID) ([]domain.ExternalEffect, error)
+}
+
+// ConsistencyService is the read-only M9 consistency surface. It is satisfied by *consistency.Service.
+type ConsistencyService interface {
+	ListRuns(ctx context.Context, opID uuid.UUID, limit int) ([]domain.ConsistencyRun, error)
+	ListOpenDiscrepancies(ctx context.Context, limit int) ([]domain.Discrepancy, error)
+}
+
 // Deps are the server's collaborators.
 type Deps struct {
 	Config         config.Config
@@ -98,6 +117,9 @@ type Deps struct {
 	Recovery       RecoveryService
 	Reconciliation ReconciliationService
 	RecoveryQueue  RecoveryQueue
+	Events         EventService
+	Verification   VerificationService
+	Consistency    ConsistencyService
 	Version        string
 	Commit         string
 }
@@ -115,6 +137,9 @@ type Server struct {
 	recovery       RecoveryService
 	reconciliation ReconciliationService
 	queue          RecoveryQueue
+	events         EventService
+	verification   VerificationService
+	consistency    ConsistencyService
 	version        string
 	commit         string
 	started        time.Time
@@ -137,6 +162,9 @@ func NewServer(d Deps) (*Server, error) {
 		recovery:       d.Recovery,
 		reconciliation: d.Reconciliation,
 		queue:          d.RecoveryQueue,
+		events:         d.Events,
+		verification:   d.Verification,
+		consistency:    d.Consistency,
 		version:        d.Version,
 		commit:         d.Commit,
 		started:        time.Now(),
@@ -190,6 +218,11 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/contracts/{id}", s.contractDetail)
 			r.Get("/contracts/{id}/runs/{runID}", s.contractRunDetail)
 
+			r.Get("/events", s.eventsPage)
+			r.Get("/operations", s.operationsPage)
+			r.Get("/operations/{id}", s.operationDetailPage)
+			r.Get("/consistency", s.consistencyPage)
+
 			r.Get("/recovery", s.recoveryQueuePage)
 			r.Get("/recovery/{operationID}", s.recoveryDetailPage)
 
@@ -220,6 +253,8 @@ func (s *Server) Handler() http.Handler {
 				r.Post("/recovery/{operationID}/plans/{planID}/approve", s.recoveryApprovePlan)
 				r.Post("/recovery/{operationID}/plans/{planID}/execute", s.recoveryExecutePlan)
 				r.Post("/recovery/{operationID}/reconcile", s.recoveryReconcile)
+
+				r.Post("/events/{id}/reprocess", s.reprocessEvent)
 			})
 		})
 	})

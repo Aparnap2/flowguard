@@ -248,6 +248,11 @@ func (s *Service) Stats(ctx context.Context) (domain.EventStats, error) {
 	return s.store.GetEventStats(ctx)
 }
 
+// List returns recent inbox events, optionally filtered by status.
+func (s *Service) List(ctx context.Context, status domain.EventStatus, limit int) ([]domain.InboundEvent, error) {
+	return s.store.ListEvents(ctx, status, limit)
+}
+
 func (s *Service) validateInput(in IngestInput) (storage.IngestEventParams, error) {
 	source := strings.TrimSpace(in.Source)
 	instanceID := strings.TrimSpace(in.SourceInstanceID)

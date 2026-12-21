@@ -17,6 +17,9 @@ templ layout(data BaseData) {
 					<nav class="nav">
 						<a href="/" class={ templ.KV("active", data.Active == "dashboard") }>Overview</a>
 						<a href="/instances" class={ templ.KV("active", data.Active == "instances") }>n8n</a>
+						<a href="/events" class={ templ.KV("active", data.Active == "events") }>Events</a>
+						<a href="/operations" class={ templ.KV("active", data.Active == "operations") }>Operations</a>
+						<a href="/consistency" class={ templ.KV("active", data.Active == "consistency") }>Consistency</a>
 						<a href="/contracts" class={ templ.KV("active", data.Active == "contracts") }>Contracts</a>
 						<a href="/recovery" class={ templ.KV("active", data.Active == "recovery") }>Recovery</a>
 						if data.CanManageUsers {

@@ -1,0 +1,57 @@
+package webui
+
+import "strconv"
+
+templ OperationsPage(data OperationsData) {
+	@layout(data.BaseData) {
+		<div class="page-head">
+			<div>
+				<h1>Business Operations</h1>
+				<p class="muted">Trace business-level outcomes independently of n8n execution status. Unknown and partially completed remain distinct from failed.</p>
+			</div>
+			<div class="page-actions">
+				<a class={ "btn btn-ghost", templ.KV("active", data.StateFilter == "") } href="/operations">All</a>
+				<a class={ "btn btn-ghost", templ.KV("active", data.StateFilter == "unknown") } href="/operations?state=unknown">Unknown</a>
+				<a class={ "btn btn-ghost", templ.KV("active", data.StateFilter == "partially_completed") } href="/operations?state=partially_completed">Partial</a>
+				<a class={ "btn btn-ghost", templ.KV("active", data.StateFilter == "verifying") } href="/operations?state=verifying">Verifying</a>
+				<a class={ "btn btn-ghost", templ.KV("active", data.StateFilter == "failed") } href="/operations?state=failed">Failed</a>
+				<a class={ "btn btn-ghost", templ.KV("active", data.StateFilter == "verified") } href="/operations?state=verified">Verified</a>
+			</div>
+		</div>
+
+		<section class="card">
+			<div class="card-head">
+				<h2>Operations</h2>
+				<span class="muted small">{ strconv.Itoa(len(data.Operations)) } shown (bounded)</span>
+			</div>
+			if len(data.Operations) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Business Key</th><th>Type</th><th>State</th><th>Version</th><th>Summary</th><th>Updated</th><th></th></tr>
+					</thead>
+					<tbody>
+						for _, op := range data.Operations {
+							<tr>
+								<td class="mono"><a href={ templ.URL("/operations/" + op.ID) }>{ op.BusinessKey }</a></td>
+								<td class="mono muted">{ op.OperationType }</td>
+								<td><span class={ "pill " + op.StateClass }>{ op.State }</span></td>
+								<td class="mono">v{ strconv.Itoa(op.Version) }</td>
+								<td class="muted small">{ op.OutcomeSummary }</td>
+								<td class="mono muted">{ op.UpdatedAt }</td>
+								<td class="right">
+									<a class="btn btn-ghost" href={ templ.URL("/operations/" + op.ID) }>Timeline</a>
+									<a class="btn btn-ghost" href={ templ.URL("/recovery/" + op.ID) }>Recovery</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty">
+					<p>No business operations match this filter.</p>
+					<p class="muted small">Operations are created when inbound events are correlated.</p>
+				</div>
+			}
+		</section>
+	}
+}

@@ -1,0 +1,89 @@
+package webui
+
+import "strconv"
+
+templ EventsPage(data EventsData) {
+	@layout(data.BaseData) {
+		<div class="page-head">
+			<div>
+				<h1>Event Inbox</h1>
+				<p class="muted">Durable inbound events stored before acknowledgement. Dead-letter reprocessing is role-gated and audited.</p>
+			</div>
+		</div>
+
+		<div class="grid">
+			<section class="card">
+				<h2>Queue summary</h2>
+				<dl class="facts">
+					<dt>Received</dt><dd class="mono">{ strconv.FormatInt(data.Stats.Received, 10) }</dd>
+					<dt>Processing</dt><dd class="mono">{ strconv.FormatInt(data.Stats.Processing, 10) }</dd>
+					<dt>Retry wait</dt><dd class="mono">{ strconv.FormatInt(data.Stats.RetryWait, 10) }</dd>
+					<dt>Dead letter</dt><dd class="mono">{ strconv.FormatInt(data.Stats.DeadLetter, 10) }</dd>
+					<dt>Processed</dt><dd class="mono">{ strconv.FormatInt(data.Stats.Processed, 10) }</dd>
+				</dl>
+			</section>
+			<section class="card">
+				<h2>Lag &amp; freshness</h2>
+				<dl class="facts">
+					<dt>Oldest pending</dt><dd class="mono">{ data.Stats.OldestPending }</dd>
+					<dt>Last processed</dt><dd class="mono">{ data.Stats.LastProcessed }</dd>
+				</dl>
+				<div class="page-actions stack">
+					<a class={ "btn btn-ghost", templ.KV("active", data.StatusFilter == "") } href="/events">All</a>
+					<a class={ "btn btn-ghost", templ.KV("active", data.StatusFilter == "received") } href="/events?status=received">Received</a>
+					<a class={ "btn btn-ghost", templ.KV("active", data.StatusFilter == "retry_wait") } href="/events?status=retry_wait">Retry wait</a>
+					<a class={ "btn btn-ghost", templ.KV("active", data.StatusFilter == "dead_letter") } href="/events?status=dead_letter">Dead letter</a>
+					<a class={ "btn btn-ghost", templ.KV("active", data.StatusFilter == "processed") } href="/events?status=processed">Processed</a>
+				</div>
+			</section>
+		</div>
+
+		<section class="card">
+			<div class="card-head">
+				<h2>Events</h2>
+				<span class="muted small">{ strconv.Itoa(len(data.Events)) } shown (bounded)</span>
+			</div>
+			if len(data.Events) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Event</th><th>Source / Type</th><th>Status</th><th>Attempts</th><th>Last error</th><th>Received</th><th></th></tr>
+					</thead>
+					<tbody>
+						for _, evt := range data.Events {
+							<tr>
+								<td class="mono">{ evt.ID }</td>
+								<td>
+									<div>{ evt.EventType }</div>
+									<div class="muted small mono">{ evt.Source }:{ evt.InstanceID } · { evt.SourceEventID }</div>
+								</td>
+								<td><span class={ "pill " + evt.StatusClass }>{ evt.Status }</span></td>
+								<td class="mono">{ strconv.Itoa(evt.Attempts) }/{ strconv.Itoa(evt.MaxAttempts) }</td>
+								<td class="muted small">
+									if evt.LastError != "" {
+										{ evt.LastError }
+									} else {
+										—
+									}
+								</td>
+								<td class="mono muted">{ evt.ReceivedAt }</td>
+								<td class="right">
+									if evt.CanReprocess && data.CanReprocess {
+										<form method="post" action={ templ.URL("/events/" + evt.ID + "/reprocess") } class="inline" hx-confirm="Requeue this dead-letter event for processing?">
+											<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+											<button class="btn btn-primary" type="submit">Reprocess</button>
+										</form>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty">
+					<p>No events match this view.</p>
+					<p class="muted small">Inbound events appear here after durable commit to PostgreSQL.</p>
+				</div>
+			}
+		</section>
+	}
+}
