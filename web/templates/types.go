@@ -224,9 +224,185 @@ type ExecutionRow struct {
 	Finished    bool
 }
 
+func shortIDText(id string) string {
+	if len(id) <= 8 {
+		return id
+	}
+	return id[:8]
+}
+
 func boolString(v bool) string {
 	if v {
 		return "true"
 	}
 	return "false"
+}
+
+// RecoveryQueueData backs the Recovery Center queue page.
+type RecoveryQueueData struct {
+	BaseData
+	Items         []RecoveryQueueRow
+	StateOptions  []RecoveryStateOption
+	SelectedState string
+	CanManage     bool
+}
+
+// RecoveryStateOption is one state filter choice.
+type RecoveryStateOption struct {
+	Value    string
+	Label    string
+	Selected bool
+}
+
+// RecoveryQueueRow is a bounded display projection of an operation in the queue.
+type RecoveryQueueRow struct {
+	OperationID                string
+	OperationType              string
+	BusinessKey                string
+	State                      string
+	StateClass                 string
+	Version                    int
+	CheckpointSummary          string
+	CheckpointClass            string
+	LatestPlanLabel            string
+	LatestPlanClass            string
+	LatestPlanDetail           string
+	LatestAttemptLabel         string
+	LatestAttemptClass         string
+	LatestAttemptDetail        string
+	LatestReconciliationLabel  string
+	LatestReconciliationClass  string
+	LatestReconciliationDetail string
+	UpdatedAt                  string
+}
+
+// RecoveryDetailData backs the operation recovery detail and action page.
+type RecoveryDetailData struct {
+	BaseData
+	CanManage       bool
+	Operation       RecoveryOperationView
+	Classification  RecoveryClassificationView
+	Preview         *RecoveryClassificationView
+	Checkpoints     []RecoveryCheckpointRow
+	Plans           []RecoveryPlanRow
+	Attempts        []RecoveryAttemptRow
+	Reconciliations []RecoveryReconciliationRow
+	Transitions     []RecoveryTransitionRow
+}
+
+// RecoveryOperationView is the operation header shown in the Recovery Center.
+type RecoveryOperationView struct {
+	ID             string
+	OperationType  string
+	BusinessKey    string
+	State          string
+	StateClass     string
+	Version        int
+	OutcomeSummary string
+	CorrelationID  string
+	OpenedAt       string
+	ClosedAt       string
+	UpdatedAt      string
+	CanReconcile   bool
+}
+
+// RecoveryClassificationView is the deterministic planner output.
+type RecoveryClassificationView struct {
+	Available              bool
+	Error                  string
+	Safety                 string
+	SafetyClass            string
+	Action                 string
+	ActionClass            string
+	Reason                 string
+	Guidance               string
+	EvidenceRefs           []string
+	LastVerifiedCheckpoint string
+	PendingCheckpoints     []string
+}
+
+// RecoveryCheckpointRow is a bounded display projection of a checkpoint.
+type RecoveryCheckpointRow struct {
+	Name         string
+	Status       string
+	StatusClass  string
+	ReplaySafety string
+	ReplayClass  string
+	ExternalRef  string
+	Evidence     string
+	VerifiedAt   string
+	UpdatedAt    string
+}
+
+// RecoveryPlanRow is a display projection of an immutable recovery plan.
+type RecoveryPlanRow struct {
+	ID                     string
+	Version                int
+	OperationVersion       int
+	Status                 string
+	StatusClass            string
+	Safety                 string
+	SafetyClass            string
+	Action                 string
+	ActionClass            string
+	DecisionReason         string
+	PolicyVersion          string
+	ContentHash            string
+	LastVerifiedCheckpoint string
+	PendingCheckpoints     string
+	EvidenceRefs           string
+	CreatedAt              string
+	ExpiresAt              string
+	ApprovedBy             string
+	ApprovedAt             string
+	CanApprove             bool
+	CanExecute             bool
+	ExecuteRequiresKey     bool
+}
+
+// RecoveryAttemptRow is a display projection of a recovery attempt.
+type RecoveryAttemptRow struct {
+	ID                     string
+	PlanID                 string
+	RequestKey             string
+	SourceOperationVersion int
+	PolicyVersion          string
+	Safety                 string
+	SafetyClass            string
+	Action                 string
+	ActionClass            string
+	Status                 string
+	StatusClass            string
+	ErrorClass             string
+	DecisionReason         string
+	EvidenceRefs           string
+	Initiator              string
+	CorrelationID          string
+	StartedAt              string
+	CompletedAt            string
+}
+
+// RecoveryReconciliationRow is a bounded projection of a reconciliation attempt.
+type RecoveryReconciliationRow struct {
+	ID           string
+	Strategy     string
+	Status       string
+	StatusClass  string
+	Outcome      string
+	OutcomeClass string
+	Attempt      int
+	Detail       string
+	Expected     string
+	Observed     string
+	StartedAt    string
+	CompletedAt  string
+}
+
+// RecoveryTransitionRow is a display projection of an operation transition.
+type RecoveryTransitionRow struct {
+	FromState  string
+	ToState    string
+	Reason     string
+	Actor      string
+	OccurredAt string
 }

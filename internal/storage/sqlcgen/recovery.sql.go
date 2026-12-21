@@ -831,6 +831,149 @@ func (q *Queries) ListRecoveryPlans(ctx context.Context, operationID uuid.UUID) 
 	return items, nil
 }
 
+const listRecoveryQueue = `-- name: ListRecoveryQueue :many
+SELECT
+    b.id,
+    b.contract_id,
+    b.operation_type,
+    b.business_key,
+    b.state,
+    b.outcome_summary,
+    b.version,
+    b.correlation_id,
+    b.opened_at,
+    b.closed_at,
+    b.created_at,
+    b.updated_at,
+    (SELECT count(*)::int FROM operation_checkpoints oc WHERE oc.operation_id = b.id) AS checkpoint_total,
+    (SELECT count(*)::int FROM operation_checkpoints oc WHERE oc.operation_id = b.id AND oc.status = 'completed') AS checkpoint_completed,
+    (SELECT count(*)::int FROM operation_checkpoints oc WHERE oc.operation_id = b.id AND oc.status = 'failed') AS checkpoint_failed,
+    (SELECT count(*)::int FROM operation_checkpoints oc WHERE oc.operation_id = b.id AND oc.status = 'pending') AS checkpoint_pending,
+    (SELECT count(*)::int FROM operation_checkpoints oc WHERE oc.operation_id = b.id AND oc.status = 'unknown') AS checkpoint_unknown,
+    COALESCE(rp.id, '00000000-0000-0000-0000-000000000000'::uuid) AS latest_plan_id,
+    COALESCE(rp.status, '') AS latest_plan_status,
+    COALESCE(rp.action, '') AS latest_plan_action,
+    COALESCE(ra.id, '00000000-0000-0000-0000-000000000000'::uuid) AS latest_attempt_id,
+    COALESCE(ra.status, '') AS latest_attempt_status,
+    COALESCE(ra.action, '') AS latest_attempt_action,
+    COALESCE(ra.error_class, '') AS latest_attempt_error_class,
+    COALESCE(rc.id, '00000000-0000-0000-0000-000000000000'::uuid) AS latest_reconciliation_id,
+    COALESCE(rc.status, '') AS latest_reconciliation_status,
+    COALESCE(rc.outcome, '') AS latest_reconciliation_outcome,
+    COALESCE(rc.detail, '') AS latest_reconciliation_detail
+FROM business_operations b
+LEFT JOIN LATERAL (
+    SELECT p.id, p.status, p.action
+    FROM recovery_plans p
+    WHERE p.operation_id = b.id
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT 1
+) rp ON true
+LEFT JOIN LATERAL (
+    SELECT a.id, a.status, a.action, a.error_class
+    FROM recovery_attempts a
+    WHERE a.operation_id = b.id
+    ORDER BY a.started_at DESC, a.id DESC
+    LIMIT 1
+) ra ON true
+LEFT JOIN LATERAL (
+    SELECT r.id, r.status, r.outcome, r.detail
+    FROM reconciliation_attempts r
+    WHERE r.operation_id = b.id
+    ORDER BY r.started_at DESC, r.id DESC
+    LIMIT 1
+) rc ON true
+WHERE ($1::text = '' AND b.state <> 'verified')
+   OR ($1::text <> '' AND b.state = $1::text)
+ORDER BY b.updated_at DESC, b.id DESC
+LIMIT $2
+`
+
+type ListRecoveryQueueParams struct {
+	State    string
+	RowLimit int32
+}
+
+type ListRecoveryQueueRow struct {
+	ID                          uuid.UUID
+	ContractID                  *uuid.UUID
+	OperationType               string
+	BusinessKey                 string
+	State                       string
+	OutcomeSummary              string
+	Version                     int32
+	CorrelationID               string
+	OpenedAt                    pgtype.Timestamptz
+	ClosedAt                    pgtype.Timestamptz
+	CreatedAt                   pgtype.Timestamptz
+	UpdatedAt                   pgtype.Timestamptz
+	CheckpointTotal             int32
+	CheckpointCompleted         int32
+	CheckpointFailed            int32
+	CheckpointPending           int32
+	CheckpointUnknown           int32
+	LatestPlanID                uuid.UUID
+	LatestPlanStatus            string
+	LatestPlanAction            string
+	LatestAttemptID             uuid.UUID
+	LatestAttemptStatus         string
+	LatestAttemptAction         string
+	LatestAttemptErrorClass     string
+	LatestReconciliationID      uuid.UUID
+	LatestReconciliationStatus  string
+	LatestReconciliationOutcome string
+	LatestReconciliationDetail  string
+}
+
+func (q *Queries) ListRecoveryQueue(ctx context.Context, arg ListRecoveryQueueParams) ([]ListRecoveryQueueRow, error) {
+	rows, err := q.db.Query(ctx, listRecoveryQueue, arg.State, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecoveryQueueRow
+	for rows.Next() {
+		var i ListRecoveryQueueRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ContractID,
+			&i.OperationType,
+			&i.BusinessKey,
+			&i.State,
+			&i.OutcomeSummary,
+			&i.Version,
+			&i.CorrelationID,
+			&i.OpenedAt,
+			&i.ClosedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.CheckpointTotal,
+			&i.CheckpointCompleted,
+			&i.CheckpointFailed,
+			&i.CheckpointPending,
+			&i.CheckpointUnknown,
+			&i.LatestPlanID,
+			&i.LatestPlanStatus,
+			&i.LatestPlanAction,
+			&i.LatestAttemptID,
+			&i.LatestAttemptStatus,
+			&i.LatestAttemptAction,
+			&i.LatestAttemptErrorClass,
+			&i.LatestReconciliationID,
+			&i.LatestReconciliationStatus,
+			&i.LatestReconciliationOutcome,
+			&i.LatestReconciliationDetail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockOperationForRecovery = `-- name: LockOperationForRecovery :one
 SELECT id, contract_id, operation_type, business_key, state, outcome_summary, version, correlation_id, opened_at, closed_at, created_at, updated_at FROM business_operations WHERE id = $1 FOR UPDATE
 `

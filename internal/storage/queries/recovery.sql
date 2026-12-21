@@ -169,3 +169,60 @@ LIMIT sqlc.arg(row_limit);
 
 -- name: LockOperationForRecovery :one
 SELECT * FROM business_operations WHERE id = $1 FOR UPDATE;
+
+-- name: ListRecoveryQueue :many
+SELECT
+    b.id,
+    b.contract_id,
+    b.operation_type,
+    b.business_key,
+    b.state,
+    b.outcome_summary,
+    b.version,
+    b.correlation_id,
+    b.opened_at,
+    b.closed_at,
+    b.created_at,
+    b.updated_at,
+    (SELECT count(*)::int FROM operation_checkpoints oc WHERE oc.operation_id = b.id) AS checkpoint_total,
+    (SELECT count(*)::int FROM operation_checkpoints oc WHERE oc.operation_id = b.id AND oc.status = 'completed') AS checkpoint_completed,
+    (SELECT count(*)::int FROM operation_checkpoints oc WHERE oc.operation_id = b.id AND oc.status = 'failed') AS checkpoint_failed,
+    (SELECT count(*)::int FROM operation_checkpoints oc WHERE oc.operation_id = b.id AND oc.status = 'pending') AS checkpoint_pending,
+    (SELECT count(*)::int FROM operation_checkpoints oc WHERE oc.operation_id = b.id AND oc.status = 'unknown') AS checkpoint_unknown,
+    COALESCE(rp.id, '00000000-0000-0000-0000-000000000000'::uuid) AS latest_plan_id,
+    COALESCE(rp.status, '') AS latest_plan_status,
+    COALESCE(rp.action, '') AS latest_plan_action,
+    COALESCE(ra.id, '00000000-0000-0000-0000-000000000000'::uuid) AS latest_attempt_id,
+    COALESCE(ra.status, '') AS latest_attempt_status,
+    COALESCE(ra.action, '') AS latest_attempt_action,
+    COALESCE(ra.error_class, '') AS latest_attempt_error_class,
+    COALESCE(rc.id, '00000000-0000-0000-0000-000000000000'::uuid) AS latest_reconciliation_id,
+    COALESCE(rc.status, '') AS latest_reconciliation_status,
+    COALESCE(rc.outcome, '') AS latest_reconciliation_outcome,
+    COALESCE(rc.detail, '') AS latest_reconciliation_detail
+FROM business_operations b
+LEFT JOIN LATERAL (
+    SELECT p.id, p.status, p.action
+    FROM recovery_plans p
+    WHERE p.operation_id = b.id
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT 1
+) rp ON true
+LEFT JOIN LATERAL (
+    SELECT a.id, a.status, a.action, a.error_class
+    FROM recovery_attempts a
+    WHERE a.operation_id = b.id
+    ORDER BY a.started_at DESC, a.id DESC
+    LIMIT 1
+) ra ON true
+LEFT JOIN LATERAL (
+    SELECT r.id, r.status, r.outcome, r.detail
+    FROM reconciliation_attempts r
+    WHERE r.operation_id = b.id
+    ORDER BY r.started_at DESC, r.id DESC
+    LIMIT 1
+) rc ON true
+WHERE (sqlc.arg(state)::text = '' AND b.state <> 'verified')
+   OR (sqlc.arg(state)::text <> '' AND b.state = sqlc.arg(state)::text)
+ORDER BY b.updated_at DESC, b.id DESC
+LIMIT sqlc.arg(row_limit);

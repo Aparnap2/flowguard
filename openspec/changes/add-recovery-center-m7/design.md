@@ -45,6 +45,31 @@ into M6 audit events. Plan IDs are verified to belong to the route operation.
 - Mutations use POST/redirect/flash; HTMX may be used for bounded status
   refreshes without introducing an SPA or new JS framework.
 
+## Verification scope and explicit unknowns
+
+The Recovery Center SHALL NOT present local evidence as external truth. The
+detail page and queue include scope text that distinguishes:
+
+1. **Execution/checkpoint evidence** recorded in FlowGuard (including checkpoint
+   status, replay-safety metadata, and bounded evidence).
+2. **Local evidence reconciliation** (`checkpoint-evidence/v1`), which verifies
+   recorded checkpoints only and performs no external calls.
+3. **External provider state verification**, cross-system consistency
+   assessment, drift detection, and compensation — all explicitly not
+   implemented in M7.
+
+Each classification renders deterministic next-step guidance derived from the
+planner action. `unknown` / `reconcile_external_state` guidance tells the
+operator to verify the external provider directly and never suggests that a
+timeout means failure or that local reconciliation proves provider state.
+
+These are design requirements for later milestones: M8 external state
+verification must begin with an explicit external-effect verification contract
+(provider/system identity, idempotency key, lookup/verification operation,
+expected observed state) before provider adapters are added; M9 cross-system
+consistency reuses those contracts; no generic automatic compensation or
+rollback is permitted.
+
 ## Data access
 
 Reuse `operation.Service.ListOperations` and recovery detail reads where

@@ -15,6 +15,7 @@ directory captures implementation-level constraints that later milestones rely o
 | [0001](0001-recovery-planner-executor-separation.md) | Separate deterministic recovery planning from bounded execution | Accepted |
 | [0002](0002-fail-closed-recovery-safety.md) | Recovery safety classification is fail-closed | Accepted |
 | [0003](0003-read-only-reconciliation.md) | Reconciliation is read-only and bounded | Accepted |
+| [0004](0004-verification-scope-and-external-ambiguity.md) | Separate verification scope from external reality | Accepted |
 
 ## Adding a record
 

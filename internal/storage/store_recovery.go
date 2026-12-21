@@ -500,6 +500,79 @@ func (s *Store) GetLatestReconciliationAttempt(ctx context.Context, operationID 
 	return reconciliationAttemptFromRow(row), nil
 }
 
+// Recovery Center queue bounds.
+const (
+	defaultRecoveryQueueLimit = 50
+	maxRecoveryQueueLimit     = 100
+)
+
+// ListRecoveryQueue returns one bounded read-model query for the Recovery
+// Center queue. An empty state returns operations needing attention (all
+// non-verified states); an explicit state filters exactly and can include
+// verified history. Latest plan, attempt, reconciliation and checkpoint counts
+// are fetched in this single query (no per-operation N+1 reads).
+func (s *Store) ListRecoveryQueue(ctx context.Context, state domain.OperationState, limit int) ([]domain.RecoveryQueueItem, error) {
+	if limit <= 0 {
+		limit = defaultRecoveryQueueLimit
+	}
+	if limit > maxRecoveryQueueLimit {
+		limit = maxRecoveryQueueLimit
+	}
+	rows, err := s.q.ListRecoveryQueue(ctx, sqlcgen.ListRecoveryQueueParams{
+		State:    string(state),
+		RowLimit: int32(limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.RecoveryQueueItem, 0, len(rows))
+	for _, r := range rows {
+		item := domain.RecoveryQueueItem{
+			Operation: operationFromRow(sqlcgen.BusinessOperation{
+				ID:             r.ID,
+				ContractID:     r.ContractID,
+				OperationType:  r.OperationType,
+				BusinessKey:    r.BusinessKey,
+				State:          r.State,
+				OutcomeSummary: r.OutcomeSummary,
+				Version:        r.Version,
+				CorrelationID:  r.CorrelationID,
+				OpenedAt:       r.OpenedAt,
+				ClosedAt:       r.ClosedAt,
+				CreatedAt:      r.CreatedAt,
+				UpdatedAt:      r.UpdatedAt,
+			}),
+			CheckpointTotal:             int(r.CheckpointTotal),
+			CheckpointCompleted:         int(r.CheckpointCompleted),
+			CheckpointFailed:            int(r.CheckpointFailed),
+			CheckpointPending:           int(r.CheckpointPending),
+			CheckpointUnknown:           int(r.CheckpointUnknown),
+			LatestPlanStatus:            domain.RecoveryPlanStatus(r.LatestPlanStatus),
+			LatestPlanAction:            domain.RecoveryAction(r.LatestPlanAction),
+			LatestAttemptStatus:         domain.RecoveryAttemptStatus(r.LatestAttemptStatus),
+			LatestAttemptAction:         domain.RecoveryAction(r.LatestAttemptAction),
+			LatestAttemptErrorClass:     r.LatestAttemptErrorClass,
+			LatestReconciliationStatus:  domain.ReconciliationAttemptStatus(r.LatestReconciliationStatus),
+			LatestReconciliationOutcome: domain.ReconciliationOutcome(r.LatestReconciliationOutcome),
+			LatestReconciliationDetail:  r.LatestReconciliationDetail,
+		}
+		if r.LatestPlanID != uuid.Nil {
+			id := r.LatestPlanID
+			item.LatestPlanID = &id
+		}
+		if r.LatestAttemptID != uuid.Nil {
+			id := r.LatestAttemptID
+			item.LatestAttemptID = &id
+		}
+		if r.LatestReconciliationID != uuid.Nil {
+			id := r.LatestReconciliationID
+			item.LatestReconciliationID = &id
+		}
+		out = append(out, item)
+	}
+	return out, nil
+}
+
 // ListOperationsForReconciliation returns a bounded set of operations whose
 // state warrants a read-only inspection: unknown or partially completed, or
 // stuck in processing/verifying past staleBefore. Operations that already

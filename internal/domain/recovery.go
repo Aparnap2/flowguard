@@ -231,3 +231,26 @@ type RecoveryDetail struct {
 	Attempts        []RecoveryAttempt
 	Reconciliations []ReconciliationAttempt
 }
+
+// RecoveryQueueItem is one bounded read-model row for the Recovery Center
+// queue. Optional latest-* fields are zero/nil when no corresponding history
+// exists.
+type RecoveryQueueItem struct {
+	Operation                   BusinessOperation
+	CheckpointTotal             int
+	CheckpointCompleted         int
+	CheckpointFailed            int
+	CheckpointPending           int
+	CheckpointUnknown           int
+	LatestPlanID                *uuid.UUID
+	LatestPlanStatus            RecoveryPlanStatus
+	LatestPlanAction            RecoveryAction
+	LatestAttemptID             *uuid.UUID
+	LatestAttemptStatus         RecoveryAttemptStatus
+	LatestAttemptAction         RecoveryAction
+	LatestAttemptErrorClass     string
+	LatestReconciliationID      *uuid.UUID
+	LatestReconciliationStatus  ReconciliationAttemptStatus
+	LatestReconciliationOutcome ReconciliationOutcome
+	LatestReconciliationDetail  string
+}

@@ -201,3 +201,60 @@ Out of scope for M6 (later milestones): Recovery Center UI, circuit breakers,
 compensation/drift detection/release workflows, and any automatic replay
 executor. Nor is reconciliation a guarantee that external systems are reachable
 or that unregistered operation types can be verified.
+
+## 11. Recovery Center UI (M7)
+
+The Recovery Center is a server-rendered operator interface backed only by the
+M6 services (no direct writes to recovery tables).
+
+### Routes and permissions
+
+| Route | Method | Role | Behaviour |
+| --- | --- | --- | --- |
+| `/recovery` | GET | authenticated | Bounded queue (default 50, max 100, deterministic order by latest update), optional exact state filter; default hides `verified` operations |
+| `/recovery/{operationID}` | GET | authenticated | Operation identity/state/version, classification, checkpoints, plans, attempts, reconciliation history, transitions, and verification scope |
+| `/recovery/{operationID}/dry-run` | POST | authenticated | Read-only classification preview; persists nothing |
+| `/recovery/{operationID}/plans` | POST | owner, admin | Create one immutable plan through M6 planning; enforces one-active-plan |
+| `/recovery/{operationID}/plans/{planID}/approve` | POST | owner, admin | Approve with hidden `expected_version`; optimistic-locked |
+| `/recovery/{operationID}/plans/{planID}/execute` | POST | owner, admin | Execute an approved, unexpired plan with request key; conditional plans require a non-empty caller idempotency key |
+| `/recovery/{operationID}/reconcile` | POST | owner, admin | Trigger bounded read-only reconciliation |
+
+All POSTs require the existing CSRF protection. `member` and `viewer` have
+read-only access; hiding controls in HTML is not an authorization control.
+Every handler verifies that a referenced plan belongs to the route operation and
+derives actor metadata (`UserID`, name, IP, request ID) from the authenticated
+session for M6 audit events.
+
+### Error presentation
+
+Safe, actionable messages are shown for stale plan/version, expired plan,
+policy mismatch, in-progress/lease conflict, request-key conflict, backoff,
+budget exhaustion, deadline exceeded, not-reconcilable, conditional key
+required, action not registered, postcondition failure, and unknown
+operation/plan. Internal errors are logged without recovery secrets and render a
+generic message. Mutations use POST/redirect/flash. Evidence and history are
+bounded and escaped; the UI redacts common secret keys before display.
+
+### Verification scope and operational limits
+
+The UI deliberately distinguishes recorded local evidence from external truth:
+
+- Classification and planning use durable checkpoints/evidence stored by
+  FlowGuard and do not query external providers.
+- The built-in `checkpoint-evidence/v1` reconciliation strategy verifies that
+  recorded checkpoints are completed with evidence. Its `verified` outcome is
+  local evidence verification, not independent proof that an external provider
+  completed the business action.
+- A timeout or ambiguous external outcome is never treated as a definite
+  failure. The UI instructs operators to verify the provider directly using its
+  idempotency key/transaction lookup before manual action.
+- Replay execution remains fail-closed: production wiring registers no replay
+  executor by default. Attempting to execute a replay plan without an executor
+  returns a safe `422` and never claims success.
+- External state verification adapters (M8), cross-system consistency (M9),
+  compensation (M10), and drift detection (M11) are not implemented in M7. The
+  detail page states this explicitly.
+
+Known M7 limits: no external provider calls, no cross-system expected/observed
+comparison, no drift monitoring, no compensation, no JSON API, single-tenant
+authorization only, and no alerting/email/webhooks.

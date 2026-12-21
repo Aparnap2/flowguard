@@ -1,113 +1,130 @@
 # FlowGuard — Roadmap
 
-Milestones are sequential. Each has a deliverable and acceptance criteria; a
-milestone is not "done" until its criteria have evidence (tests, logs, recorded
-experiment).
+FlowGuard is a reliability layer around existing automation, not a workflow
+builder or a second orchestration engine. n8n is the first integration; the core
+(business operations, checkpoints, evidence, recovery planning, reconciliation,
+and audit) is provider-agnostic.
 
-## Milestone 1 — Foundation ✅
+Milestones are sequential. A milestone is not complete without executable
+evidence (tests, logs, or a recorded experiment). Passing tests alone is not
+proof of real-world behavior: the release-acceptance exercise and failure-
+injection laboratory are prerequisites before expanding feature scope.
 
-Go application, HTMX dashboard, PostgreSQL, migrations, configuration,
-authentication, Docker Compose, health checks.
+## Delivered baseline
 
-**Deliverable:** a clean, self-hosted application.
+| Milestone | Capability | Status |
+| --- | --- | --- |
+| M1 | Foundation: Go binary, PostgreSQL, auth/CSRF/roles, audit, templ + HTMX shell, Docker Compose, CI | ✅ |
+| M2 | n8n integration: encrypted instances, public-API client, SSRF guard, workflow/execution sync, River jobs | ✅ |
+| M3 | Workflow contracts and deterministic evaluator (JSON Schema, exact, regex, business rules; optional judge interface) | ✅ |
+| M4 | Business operations, checkpoints, central state machine, evidence, event inbox deduplication, correlation IDs | ✅ |
+| M5 | n8n execution → business-operation lifecycle correlation adapter | ✅ |
+| M6 | Recovery & reconciliation engine: fail-closed classification, immutable expiring plans, guarded execution, leases/budgets, read-only bounded reconciliation | ✅ |
+| M7 | Recovery Center operator UI: bounded queue, evidence/detail history, explainable decisions, role-gated approval/execution/reconciliation | ✅ (verification recorded in `IMPLEMENTATION_PLAN.md`) |
 
-Acceptance criteria:
+M7 explicitly exposes verification scope: classification and the built-in
+`checkpoint-evidence/v1` reconciliation use local recorded evidence and do not
+query external providers. See
+[`docs/engineering-decisions/0004-verification-scope-and-external-ambiguity.md`](engineering-decisions/0004-verification-scope-and-external-ambiguity.md).
 
-- [x] Single Go binary serving dashboard, login, health and metrics.
-- [x] PostgreSQL via pgx with embedded goose migrations.
-- [x] Session auth with bcrypt, CSRF, rate limiting, audit log.
-- [x] Bootstrap owner from environment on first start.
-- [x] Docker Compose (app + PostgreSQL) with healthchecks, non-root, read-only
-      rootfs, named volume.
-- [x] `/healthz`, `/readyz`, `/metrics`.
-- [x] Unit + PostgreSQL integration tests; CI workflow.
-- [x] Engineering documentation set and ADRs.
+## Pre-feature release acceptance gate
 
-## Milestone 2 — n8n integration ⏳
+Before expanding the UI or adding new integrations/automation:
 
-Public API client, instance registration, workflow discovery, execution polling,
-durable ingestion.
+1. Run the full release acceptance audit against
+   [`docs/release/acceptance-checklist.md`](release/acceptance-checklist.md).
+2. Execute the automated failure-injection/lab scenarios against real
+   PostgreSQL (and a real self-hosted n8n instance where available).
+3. Fix release-blocking correctness, security, false-success, data-loss, or
+   operational issues.
+4. Record unverified/known limitations honestly.
 
-**Deliverable:** reliably observe an existing n8n instance.
+The audit report lives in `docs/release/`.
 
-Acceptance criteria:
+## Revised reliability roadmap
 
-- [ ] Technical spike against a real n8n instance recorded in `docs/research.md`
-      (available fields, pagination, statuses, rate limits, error codes).
-- [ ] Versioned n8n adapter using only the documented public API.
-- [ ] Instance registration with encrypted API keys (AES-256-GCM), SSRF guards.
-- [ ] Workflow/version discovery with content hashing.
-- [ ] Execution polling with incremental cursors and reconciliation.
-- [ ] Durable inbox with dedupe constraint; commit-before-ack.
-- [ ] River jobs with bounded retries and terminal failure table.
-- [ ] Durability test (crash after persist, process exactly once).
-- [ ] Fault-injection tests (outage, 429, 5xx, malformed payload).
+These milestones are proposals, not implemented capabilities. Each must keep
+deterministic safety rules authoritative and preserve the M6/M7 fail-closed
+invariants.
 
-## Milestone 3 — Test Lab ⏳
+### M8 — External State Verification
 
-Test-case management, input fixtures, execution orchestration, schema validation,
-assertions, regression reports.
+**Problem:** a provider call can time out after committing. The local timeout
+does not prove failure, and local checkpoint evidence does not prove provider
+state.
 
-**Deliverable:** users can test a real workflow against stored test cases.
+**Scope (start with contracts, not ad hoc adapters):**
 
-Acceptance criteria:
+- Typed external-effect/verification contract: provider/system identity,
+  external transaction identifier, idempotency key, read-only lookup/verify
+  operation, expected observed state, bounded timeout and result.
+- Provider adapters that perform read-only state verification; no side effects
+  in verification.
+- Explicit handling for providers without reliable idempotency/lookup; such
+  outcomes remain `unknown`/`inconclusive` with human intervention.
+- Read-after-write verification and ambiguous transaction handling integrated
+  with reconciliation strategies (without weakening M6 semantics).
+- Failure-lab simulators proving timeout-after-commit and contradictory
+  provider evidence never become false success.
 
-- [ ] Contract CRUD with immutable versions.
-- [ ] JSON Schema input/output validation.
-- [ ] Fixtures and test suites.
-- [ ] Orchestrated test runs with timeouts and bounded concurrency.
-- [ ] Assertions (schema, invariants, downstream effects).
-- [ ] Regression reports and comparison against previous run.
-- [ ] Deployment records tying a test run to a workflow version.
+### M9 — Cross-System Consistency
 
-## Milestone 4 — Reliability ⏳
+**Problem:** a business operation spans CRM, payment, ERP, email, etc. Knowing
+one system or one checkpoint is not enough.
 
-Failure classification, recovery, alerting, reconciliation, execution
-comparisons, operational dashboard.
+**Scope:**
 
-**Deliverable:** useful production visibility.
+- Cross-system checkpoints and expected side effects per system/dependency.
+- Expected-vs-observed state comparison across systems.
+- Missing-side-effect and duplicate-side-effect detection.
+- Dependency-aware recovery and explicit partial completion.
+- Consistency assessment driven by M8 verification contracts; bounded reads.
 
-Acceptance criteria:
+### M10 — Compensation Engine
 
-- [ ] Failure taxonomy and classification from execution evidence.
-- [ ] Stuck/slow execution detection; retry amplification detection.
-- [ ] Integration health tracking.
-- [ ] Business operations and checkpoints (partial completion).
-- [ ] Replay safety assessment.
-- [ ] Recovery plans with precondition/authorization/audit/postcondition.
-- [ ] Alerts (email/webhook) and weekly report.
-- [ ] OpenTelemetry traces/metrics across FlowGuard and the n8n adapter.
+**Problem:** retrying is sometimes wrong; releasing a reservation or issuing a
+credit may be the correct recovery.
 
-## Milestone 5 — AI evaluation ⏳
+**Scope:**
 
-Optional LLM-as-judge provider, semantic assertions, quality reports.
+- Explicit compensation definitions and preconditions (never generic automatic
+  rollback).
+- Compensation idempotency, execution history, and post-compensation
+  verification.
+- Human approval for irreversible or high-risk actions.
+- Preserve partial state and history when compensation fails halfway.
 
-**Deliverable:** agent-specific quality testing that never becomes a runtime requirement.
+### M11 — Drift Detection
 
-Acceptance criteria:
+**Problem:** an operation verified at T0 may drift when a downstream system is
+changed later.
 
-- [ ] Go `Judge` interface with a bounded request/verdict payload.
-- [ ] Bounded payloads/timeouts/budgets; redaction before any outbound call.
-- [ ] LLM-as-judge, embedding similarity, statistical scoring.
-- [ ] Graceful degradation when the judge provider is unavailable.
-- [ ] Core functionality proven to work without any external AI provider.
+**Scope:**
 
-## Milestone 6 — Distribution ⏳
+- Separate execution verification, business-outcome verification, and ongoing
+  state consistency.
+- Optional, configurable, resource-bounded periodic snapshots/checks; no
+  mandatory continuous polling.
+- Bounded reconciliation and explicit drift findings; no silent state
+  overwrites.
 
-Documentation, sample workflows, one-command installation, demo environment,
-security review, public OSS release.
+### M12 — Resilience and Compatibility
 
-Acceptance criteria:
+**Scope:**
 
-- [ ] One-command install verified on a clean machine.
-- [ ] Demo environment and sample workflows.
-- [ ] Backup/restore drill script and recorded drill.
-- [ ] Security review against `docs/architecture/threat-model.md`.
-- [ ] Published benchmarks with hardware profile.
-- [ ] Release notes and versioned image.
+- Failure-injection/chaos suite across dependencies, crashes, restarts, disk
+  pressure, duplicate/out-of-order events, and provider ambiguity.
+- Measured duplicate-side-effect rate, false-success rate (target zero in the
+  tested failure model), recovery success rate, MTTR, and resource overhead.
+- n8n version compatibility matrix and upgrade safety.
+- Resource profiling, retention, and operational documentation.
 
-## Sequencing rule
+## Explicit non-goals
 
-Do not build all modules simultaneously. Validate the n8n integration
-experimentally **before** building the test engine: the biggest risk is assuming
-n8n exposes more execution telemetry than its supported interfaces do.
+- Autonomous AI agents that fix arbitrary workflows or bypass deterministic
+  safety checks.
+- A workflow builder or second orchestration engine.
+- A plugin ecosystem before the core is proven.
+- Automatic retries for unknown side effects or generic automatic rollback.
+- Distributed microservices or Kubernetes as a prerequisite for self-hosting.
+- Continuous polling everywhere.

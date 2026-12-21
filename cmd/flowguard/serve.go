@@ -102,7 +102,7 @@ func runServe(_ []string) error {
 	if err != nil {
 		return err
 	}
-	_, err = recovery.NewService(store, recovery.DefaultPolicy(), logger,
+	recoveryService, err := recovery.NewService(store, recovery.DefaultPolicy(), logger,
 		recovery.WithContractResolver(recovery.NewStoreContractResolver(store)),
 		recovery.WithRegistry(recoveryRegistry),
 		recovery.WithReconciler(reconcileService),
@@ -127,15 +127,19 @@ func runServe(_ []string) error {
 	}()
 
 	server, err := web.NewServer(web.Deps{
-		Config:    cfg,
-		Logger:    logger,
-		Auth:      authService,
-		Store:     store,
-		Metrics:   metrics,
-		N8N:       n8nService,
-		Contracts: contractService,
-		Version:   version,
-		Commit:    commit,
+		Config:         cfg,
+		Logger:         logger,
+		Auth:           authService,
+		Store:          store,
+		Metrics:        metrics,
+		N8N:            n8nService,
+		Contracts:      contractService,
+		Operations:     operationService,
+		Recovery:       recoveryService,
+		Reconciliation: reconcileService,
+		RecoveryQueue:  store,
+		Version:        version,
+		Commit:         commit,
 	})
 	if err != nil {
 		return err

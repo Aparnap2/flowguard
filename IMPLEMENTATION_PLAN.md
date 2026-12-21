@@ -621,65 +621,70 @@ fencing beyond recovery leases, compensation, drift detection, release work.
 
 ## Milestone M7 — Recovery Center UI
 
-_Scope defined 2026-12-21. OpenSpec proposal:
-`openspec/changes/add-recovery-center-m7`. **Not started — awaiting proposal
-approval.** Preserve all M6 invariants; do not weaken classification, planning,
-persistence, lease, budget, postcondition, or reconciliation semantics for UI
-convenience._
+_Scope defined and approved 2026-12-21. OpenSpec proposal:
+`openspec/changes/add-recovery-center-m7`. **Implemented and verified
+2026-12-21**; preserve all M6 invariants — do not weaken classification,
+planning, persistence, lease, budget, postcondition, or reconciliation
+semantics for UI convenience._
 
 ### M7.1 — Web service wiring and bounded read model
 
-- [ ] Add narrow `RecoveryService`, `ReconciliationService`, and operation query
+- [x] Add narrow `RecoveryService`, `ReconciliationService`, and operation query
       interfaces to `internal/web`.
-- [ ] Wire existing recovery/reconciliation/operation services into `web.Deps`
+- [x] Wire existing recovery/reconciliation/operation services into `web.Deps`
       from `cmd/flowguard/serve.go` without constructing duplicate service
       instances.
-- [ ] Implement the `/recovery` queue with bounded size, deterministic order,
+- [x] Implement the `/recovery` queue with bounded size, deterministic order,
       state filter, and no N+1 reconstruction; add a bounded read-only sqlc
       query if needed (no schema migration unless justified).
-- [ ] Show explicit empty, loading, and error states.
+- [x] Show explicit empty, loading, and error states.
 
 ### M7.2 — Operation recovery detail and actions
 
-- [ ] Add `/recovery/{operationID}` detail showing operation identity,
+- [x] Add `/recovery/{operationID}` detail showing operation identity,
       state/version, checkpoints, safety/action/reason, immutable plans,
       recovery attempts, reconciliation history, and transitions.
-- [ ] Add CSRF-protected action endpoints:
+- [x] Add CSRF-protected action endpoints:
   - dry-run classification (no persistence; authenticated users);
   - create plan (owner/admin);
   - approve plan with expected version (owner/admin);
   - execute approved plan with request key/idempotency key (owner/admin);
   - trigger read-only reconciliation (owner/admin).
-- [ ] Verify plan belongs to the route operation; derive actor metadata from the
+- [x] Verify plan belongs to the route operation; derive actor metadata from the
       authenticated session for every audit event.
-- [ ] Map M6 errors to safe, actionable messages (stale version, expired plan,
+- [x] Map M6 errors to safe, actionable messages (stale version, expired plan,
       policy mismatch, conflict/lease in progress, backoff/budget/deadline,
       conditional key required, action not registered) without internal details.
-- [ ] Preserve fail-closed behaviour: unregistered replay actions are never
+- [x] Preserve fail-closed behaviour: unregistered replay actions are never
       reported as successful; reconciliation remains read-only.
-- [ ] Bound and escape displayed evidence/history; never render secrets or
+- [x] Bound and escape displayed evidence/history; never render secrets or
       raw internal errors.
+- [x] Make verification scope and external ambiguity explicit in the UI: show
+      deterministic next-step guidance, state that local classification and
+      `checkpoint-evidence/v1` do not query external providers, and list
+      unimplemented capabilities (external state verification, cross-system
+      consistency, drift, compensation).
 
 ### M7.3 — Templates and navigation
 
-- [ ] Add Recovery Center queue and detail templ pages using existing typed
+- [x] Add Recovery Center queue and detail templ pages using existing typed
       props/render helpers.
-- [ ] Add accessible forms with labels, disabled/explanatory states where
+- [x] Add accessible forms with labels, disabled/explanatory states where
       appropriate, and no dead controls.
-- [ ] Add Recovery navigation entry and dashboard entry point.
-- [ ] Regenerate templ and commit `*_templ.go`.
+- [x] Add Recovery navigation entry and dashboard entry point.
+- [x] Regenerate templ and commit `*_templ.go`.
 
 ### M7.4 — Tests and documentation
 
-- [ ] Handler unit tests: role matrix, anonymous redirects/HTMX 401, CSRF,
+- [x] Handler unit tests: role matrix, anonymous redirects/HTMX 401, CSRF,
       invalid/unknown IDs, wrong-operation plan, stale/expired/in-progress
       errors, conditional idempotency key, actor propagation, internal-error
       hiding.
-- [ ] Renderer tests: populated/empty/error states, escaping, bounded evidence.
-- [ ] PostgreSQL integration: plan → approve → reconcile/guarded execution via
+- [x] Renderer tests: populated/empty/error states, escaping, bounded evidence.
+- [x] PostgreSQL integration: plan → approve → reconcile/guarded execution via
       web; persisted history and audit rows; viewer/member denial leaves state
       unchanged; replay fail-closed; stale version no mutation.
-- [ ] Update `docs/guides/recovery.md` with UI workflow, permissions, and limits.
+- [x] Update `docs/guides/recovery.md` with UI workflow, permissions, and limits.
 
 ### M7 acceptance gates
 
@@ -694,6 +699,17 @@ convenience._
 | Audit | Session metadata (user ID, IP, request ID) recorded in M6 audit events |
 | Tests | Unit, renderer, and PostgreSQL integration tests pass |
 | Documentation | Recovery guide and plan updated with executed evidence |
+
+**Verification evidence (2026-12-21):** `make fmt`, `make vet`, `make lint`
+(0 issues), `go test -race -count=1 ./...` (all packages pass), and
+`make test-integration` (PostgreSQL 17 disposable container; `internal/storage`,
+`internal/web`, `internal/jobs`, `internal/recovery`,
+`internal/reconciliation` all pass) executed after the M7 implementation and
+transparency changes. Added handler unit tests, renderer tests, and PostgreSQL
+integration tests covering authorization/role denial, CSRF, stale/expired/
+in-progress/backoff/budget/conditional-key/action-not-registered errors,
+fail-closed replay with unchanged state/audit, actor attribution, bounded/redacted
+evidence, and verification-scope/guidance presentation.
 
 ### M7 out of scope (explicitly later milestones)
 

@@ -106,3 +106,25 @@ errors SHALL render safe messages without stack traces or internal details.
 #### Scenario: Internal error hidden
 - **WHEN** the storage layer fails during a recovery request
 - **THEN** the user sees a generic service error and no internal error text is rendered
+
+
+### Requirement: Explicit verification scope and non-false-confidence presentation
+
+The Recovery Center SHALL distinguish recorded execution/evidence evidence from
+independent external-provider state verification and ongoing cross-system
+consistency. It SHALL provide deterministic next-step guidance for each
+classification and SHALL NOT imply that local classification or the built-in
+`checkpoint-evidence/v1` reconciliation strategy queried external providers or
+proves business success.
+
+#### Scenario: Local evidence reconciliation scope is shown
+- **WHEN** a user opens an operation detail page
+- **THEN** the page states that `checkpoint-evidence/v1` checks recorded checkpoints only, does not query external providers, and a `verified` outcome is not independent proof of external state
+
+#### Scenario: Unknown external outcome guidance
+- **WHEN** the deterministic classification action is `reconcile_external_state`
+- **THEN** the page explains that read-only reconciliation checks local evidence only and instructs the operator to verify the external provider directly before manual action
+
+#### Scenario: Unimplemented capability is not implied
+- **WHEN** a user views the recovery detail page
+- **THEN** the page explicitly lists external state verification, cross-system consistency assessment, drift detection, and compensation as not implemented in this milestone

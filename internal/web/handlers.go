@@ -405,6 +405,24 @@ func flashMessage(code string) string {
 		return "Contract run passed."
 	case "contract-run-failed":
 		return "Contract run failed; see rule results below."
+	case "recovery-plan-created":
+		return "Recovery plan created. Review and approve it before execution."
+	case "recovery-plan-approved":
+		return "Recovery plan approved."
+	case "recovery-attempt-succeeded":
+		return "Recovery action succeeded and postcondition verification passed."
+	case "recovery-attempt-failed":
+		return "Recovery action recorded as failed; review attempt history below."
+	case "recovery-attempt-recorded":
+		return "Recovery request resolved to an existing durable attempt; review attempt history below."
+	case "reconcile-verified":
+		return "Reconciliation finished: external state verified."
+	case "reconcile-mismatch":
+		return "Reconciliation finished: mismatch recorded; operation state was not changed."
+	case "reconcile-inconclusive":
+		return "Reconciliation finished: inconclusive; operation state was not changed."
+	case "reconcile-unavailable":
+		return "Reconciliation finished: unavailable; operation state was not changed."
 	default:
 		return ""
 	}

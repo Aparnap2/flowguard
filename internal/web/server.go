@@ -19,6 +19,7 @@ import (
 	"github.com/Aparnap2/flowguard/internal/domain"
 	"github.com/Aparnap2/flowguard/internal/n8n"
 	"github.com/Aparnap2/flowguard/internal/observability"
+	"github.com/Aparnap2/flowguard/internal/recovery"
 	webassets "github.com/Aparnap2/flowguard/web"
 )
 
@@ -52,31 +53,71 @@ type ContractService interface {
 	GetRun(ctx context.Context, contractID, runID uuid.UUID) (domain.ContractRun, error)
 }
 
+// OperationService is the read-only operation detail surface the Recovery
+// Center needs. It is satisfied by *operation.Service.
+type OperationService interface {
+	Get(ctx context.Context, id uuid.UUID) (domain.OperationDetail, error)
+	List(ctx context.Context, state domain.OperationState, limit int) ([]domain.BusinessOperation, error)
+}
+
+// RecoveryService is the M6 recovery engine surface the web layer needs. It is
+// satisfied by *recovery.Service. The web layer never writes recovery tables
+// directly and never bypasses planning, approval, or execution guards.
+type RecoveryService interface {
+	DryRun(ctx context.Context, operationID uuid.UUID) (recovery.PlanDecision, error)
+	Plan(ctx context.Context, operationID uuid.UUID, actor recovery.Actor) (domain.RecoveryPlan, error)
+	Approve(ctx context.Context, planID uuid.UUID, expectedVersion int, actor recovery.Actor) (domain.RecoveryPlan, error)
+	Execute(ctx context.Context, planID uuid.UUID, in recovery.ExecuteInput) (domain.RecoveryAttempt, error)
+	GetPlan(ctx context.Context, planID uuid.UUID) (domain.RecoveryPlan, error)
+	GetDetail(ctx context.Context, operationID uuid.UUID) (domain.RecoveryDetail, error)
+	ListPlans(ctx context.Context, operationID uuid.UUID) ([]domain.RecoveryPlan, error)
+	ListAttempts(ctx context.Context, operationID uuid.UUID) ([]domain.RecoveryAttempt, error)
+}
+
+// ReconciliationService is the bounded read-only reconciliation surface. It is
+// satisfied by *reconciliation.Service.
+type ReconciliationService interface {
+	Reconcile(ctx context.Context, operationID uuid.UUID, actor recovery.Actor) (domain.ReconciliationAttempt, error)
+}
+
+// RecoveryQueue is the bounded queue read model. It is satisfied by *storage.Store.
+type RecoveryQueue interface {
+	ListRecoveryQueue(ctx context.Context, state domain.OperationState, limit int) ([]domain.RecoveryQueueItem, error)
+}
+
 // Deps are the server's collaborators.
 type Deps struct {
-	Config    config.Config
-	Logger    *slog.Logger
-	Auth      *auth.Service
-	Store     Store
-	Metrics   *observability.Registry
-	N8N       N8NService
-	Contracts ContractService
-	Version   string
-	Commit    string
+	Config         config.Config
+	Logger         *slog.Logger
+	Auth           *auth.Service
+	Store          Store
+	Metrics        *observability.Registry
+	N8N            N8NService
+	Contracts      ContractService
+	Operations     OperationService
+	Recovery       RecoveryService
+	Reconciliation ReconciliationService
+	RecoveryQueue  RecoveryQueue
+	Version        string
+	Commit         string
 }
 
 // Server holds HTTP dependencies.
 type Server struct {
-	cfg       config.Config
-	log       *slog.Logger
-	auth      *auth.Service
-	store     Store
-	metrics   *observability.Registry
-	n8n       N8NService
-	contracts ContractService
-	version   string
-	commit    string
-	started   time.Time
+	cfg            config.Config
+	log            *slog.Logger
+	auth           *auth.Service
+	store          Store
+	metrics        *observability.Registry
+	n8n            N8NService
+	contracts      ContractService
+	operations     OperationService
+	recovery       RecoveryService
+	reconciliation ReconciliationService
+	queue          RecoveryQueue
+	version        string
+	commit         string
+	started        time.Time
 }
 
 // NewServer builds the server and parses templates.
@@ -85,16 +126,20 @@ func NewServer(d Deps) (*Server, error) {
 		return nil, errors.New("web: server dependencies are required")
 	}
 	return &Server{
-		cfg:       d.Config,
-		log:       d.Logger,
-		auth:      d.Auth,
-		store:     d.Store,
-		metrics:   d.Metrics,
-		n8n:       d.N8N,
-		contracts: d.Contracts,
-		version:   d.Version,
-		commit:    d.Commit,
-		started:   time.Now(),
+		cfg:            d.Config,
+		log:            d.Logger,
+		auth:           d.Auth,
+		store:          d.Store,
+		metrics:        d.Metrics,
+		n8n:            d.N8N,
+		contracts:      d.Contracts,
+		operations:     d.Operations,
+		recovery:       d.Recovery,
+		reconciliation: d.Reconciliation,
+		queue:          d.RecoveryQueue,
+		version:        d.Version,
+		commit:         d.Commit,
+		started:        time.Now(),
 	}, nil
 }
 
@@ -145,6 +190,9 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/contracts/{id}", s.contractDetail)
 			r.Get("/contracts/{id}/runs/{runID}", s.contractRunDetail)
 
+			r.Get("/recovery", s.recoveryQueuePage)
+			r.Get("/recovery/{operationID}", s.recoveryDetailPage)
+
 			r.Group(func(r chi.Router) {
 				r.Use(auth.RequireRole(domain.RoleOwner, domain.RoleAdmin, domain.RoleMember))
 				r.Post("/contracts", s.createContract)
@@ -152,6 +200,10 @@ func (s *Server) Handler() http.Handler {
 				r.Post("/contracts/{id}/delete", s.deleteContract)
 				r.Post("/contracts/{id}/run", s.runContract)
 			})
+
+			// Dry-run planning is read-only and available to every
+			// authenticated role; it persists no plan or audit event.
+			r.Post("/recovery/{operationID}/dry-run", s.recoveryDryRun)
 
 			r.Group(func(r chi.Router) {
 				r.Use(auth.RequireRole(domain.RoleOwner, domain.RoleAdmin))
@@ -163,6 +215,11 @@ func (s *Server) Handler() http.Handler {
 				r.Get("/users", s.usersPage)
 				r.Post("/users", s.createUser)
 				r.Post("/users/{id}/active", s.setUserActive)
+
+				r.Post("/recovery/{operationID}/plans", s.recoveryCreatePlan)
+				r.Post("/recovery/{operationID}/plans/{planID}/approve", s.recoveryApprovePlan)
+				r.Post("/recovery/{operationID}/plans/{planID}/execute", s.recoveryExecutePlan)
+				r.Post("/recovery/{operationID}/reconcile", s.recoveryReconcile)
 			})
 		})
 	})

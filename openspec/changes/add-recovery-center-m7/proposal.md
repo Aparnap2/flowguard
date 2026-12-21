@@ -29,6 +29,11 @@ the engine safely.
   postcondition verification.
 - Add bounded, escaped presentation of checkpoint and reconciliation evidence;
   never render secrets or unbounded payloads.
+- Make verification scope and external ambiguity explicit in the UI:
+  classification and `checkpoint-evidence/v1` reconciliation use recorded local
+  evidence and do not query external providers. Display deterministic next-step
+  guidance and state that external state verification, cross-system consistency
+  assessment, drift detection, and compensation are not implemented yet.
 - Add templates, navigation, handler tests, renderer tests, and PostgreSQL
   integration tests covering authorization, CSRF, stale versions, expired
   plans, conditional idempotency keys, fail-closed replay registration, and
@@ -56,3 +61,6 @@ the engine safely.
 - Circuit breakers/dependency health, worker heartbeat/fencing, compensation,
   drift detection, release management, alerting email/webhooks, or a JSON API.
 - Multi-tenant authorization or external identity providers.
+- Independent external-provider state verification, cross-system consistency
+  assessment, drift detection, and compensation (design dependencies for later
+  milestones M8–M11, not implemented here).
