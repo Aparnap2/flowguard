@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -11,7 +12,31 @@ import (
 
 	"github.com/Aparnap2/flowguard/internal/domain"
 	"github.com/Aparnap2/flowguard/internal/n8n"
+	"github.com/Aparnap2/flowguard/internal/reconciliation"
 )
+
+type fakeScanner struct {
+	mu     sync.Mutex
+	result reconciliation.ScanResult
+	err    error
+	calls  int
+	batch  int
+	done   chan int
+}
+
+func (f *fakeScanner) Scan(_ context.Context, maxBatch int) (reconciliation.ScanResult, error) {
+	f.mu.Lock()
+	f.calls++
+	f.batch = maxBatch
+	f.mu.Unlock()
+	if f.done != nil {
+		select {
+		case f.done <- maxBatch:
+		default:
+		}
+	}
+	return f.result, f.err
+}
 
 type fakeSyncer struct {
 	instances []domain.N8NInstance
@@ -106,9 +131,41 @@ func TestArgsKindsAndRetryCaps(t *testing.T) {
 	}
 }
 
+func TestReconcileScanWorker(t *testing.T) {
+	t.Parallel()
+	scanner := &fakeScanner{result: reconciliation.ScanResult{Scanned: 2, Verified: 1, Inconclusive: 1}}
+	worker := &reconcileScanWorker{scanner: scanner, log: testLogger()}
+	args := ReconcileScanArgs{MaxBatch: 7}
+	if args.Kind() != "reconciliation.scan" {
+		t.Fatalf("kind = %q", args.Kind())
+	}
+	if got := args.InsertOpts().MaxAttempts; got != 3 {
+		t.Fatalf("reconcile max attempts = %d", got)
+	}
+	if opts := args.InsertOpts(); opts.UniqueOpts.ByArgs || opts.UniqueOpts.ByQueue || len(opts.UniqueOpts.ByState) > 0 {
+		t.Fatalf("reconcile scan must not be unique: %+v", opts.UniqueOpts)
+	}
+	if worker.Timeout(nil) != jobTimeout {
+		t.Fatalf("timeout = %v", worker.Timeout(nil))
+	}
+	if err := worker.Work(context.Background(), newJob(args, 1)); err != nil {
+		t.Fatalf("work: %v", err)
+	}
+	if scanner.calls != 1 || scanner.batch != 7 {
+		t.Fatalf("scanner calls=%d batch=%d", scanner.calls, scanner.batch)
+	}
+	scanner.err = errors.New("db unavailable")
+	if err := worker.Work(context.Background(), newJob(args, 2)); !errors.Is(err, scanner.err) {
+		t.Fatalf("scan error = %v, want wrapped scanner error", err)
+	}
+}
+
 func TestNewValidatesInputs(t *testing.T) {
 	t.Parallel()
 	if _, err := New(context.Background(), nil, &fakeSyncer{}, nil, Config{}); err == nil {
 		t.Fatal("nil pool accepted")
+	}
+	if _, err := NewWithReconciler(context.Background(), nil, &fakeSyncer{}, &fakeScanner{}, nil, Config{}); err == nil {
+		t.Fatal("nil pool accepted with reconciler")
 	}
 }

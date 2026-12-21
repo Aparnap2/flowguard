@@ -502,7 +502,7 @@ tracker, not a claim of readiness.
 | Domain model | Definitions only | PostgreSQL schema + state machine + tests |
 | Contracts and Test Lab | Evaluator only | Contract CRUD, fixtures, orchestration, reports |
 | Reliability monitoring | Not started | Execution evidence pipeline + detectors |
-| Recovery Assistant | Not started | Classification, approval flow, postcondition checks |
+| Recovery Assistant | Engine only | M6 classification/planner/execution/reconciliation engine; Recovery Center UI and approval views (M7) |
 | Maintenance and economics | Not started | Cost/outcome reporting + backlog |
 | Security | Partial | API key encryption, SSRF guards, redaction, recovery permissions |
 | Testing | Partial | Rerun integration after templ; M2 fault/durability tests; CI run |
@@ -532,3 +532,89 @@ tracker, not a claim of readiness.
 5. Docs: requested tree restructured; remaining = demo recording with captions, Test Lab/debugging/recovery screenshots (blocked on M3/M4), and keeping README updated. OpenSpec alignment done.
 6. CI templ drift check added to `.github/workflows/ci.yml` (golangci-lint pinned to v2.16.0); verify the first remote CI run after pushing.
 7. Failure readiness follow-ups from `docs/architecture/fmea.md`: API-key rotation path, 429 status classification, shared circuit-breaker state across requests, retention/cleanup, failure-injection tests T01–T22.
+
+## Milestone M6 — Recovery & Reconciliation Engine
+
+_Started 2026-12-21. Task source of truth for M6. No external tracker._
+
+**Principle:** self-healing restores a *verified business outcome*, not a green
+execution. The planner is deterministic and read-only; the executor performs
+only registered, authorized actions. No AI/LLM on the recovery path.
+
+### M6.1 — Recovery safety classification
+
+- [x] `internal/domain/recovery.go`: `RecoverySafety`, `RecoveryAction`,
+      `RecoveryPlanStatus`, `RecoveryAttemptStatus`, `ReconciliationOutcome`,
+      `RecoveryPlan`, `RecoveryAttempt`, `ReconciliationResult`.
+- [x] `internal/recovery/classifier.go`: deterministic, fail-closed classifier
+      over operation state + checkpoint status/replay-safety + contract validity.
+- [x] Table-driven tests for every row of the M6 classification matrix.
+
+### M6.2 — Checkpoint-aware planner
+
+- [x] `internal/recovery/planner.go`: pure deterministic planner producing
+      action + reason + evidence refs + policy version + expiry.
+- [x] Decisions: resume, retry idempotent, reconcile, wait, require approval,
+      manual intervention, reject.
+- [x] Dry-run planning (no persistence) and persisted plans; plan content is
+      immutable after creation (hash pinned).
+- [x] Expired plans cannot execute.
+
+### M6.3 — Durable recovery history
+
+- [x] `migrations/0006_recovery_attempts.sql`: `recovery_plans`,
+      `recovery_attempts`, `reconciliation_attempts` (append-only history,
+      partial unique indexes, lease columns, bounded JSON evidence).
+- [x] sqlc queries + `internal/storage/store_recovery.go` with explicit
+      transactions and audit rows.
+- [x] Optimistic locking on plans; one active plan per operation; one active
+      attempt per operation; idempotent `request_key`.
+
+### M6.4 — Bounded reconciliation
+
+- [x] `internal/reconciliation/`: `Strategy` interface, registry, read-only
+      service, bounded scan, backoff, per-operation lease.
+- [x] Outcomes: `verified`, `mismatch`, `inconclusive`, `unavailable`.
+- [x] Inconclusive/unavailable never become success or failure.
+- [x] River periodic scan job, bounded batch, no overlapping work.
+
+### M6.5 — Recovery execution safeguards
+
+- [x] `internal/recovery/service.go`: approve, execute, dry-run, list.
+- [x] Preconditions: plan approved + unexpired, operation version unchanged,
+      safety revalidated, retry budget, attempt lease.
+- [x] Action registry: replay actions fail closed when no executor is
+      registered; reconciliation action delegates read-only.
+- [x] Postconditions verified before reporting success; original history never
+      overwritten.
+
+### M6.6 — Tests
+
+- [x] Unit: classification matrix, planner determinism, expiry, budget,
+      registry fail-closed.
+- [x] PostgreSQL integration: concurrent plans, duplicate attempts, lease
+      reclaim, optimistic conflict, reconciliation dedupe, append-only history.
+- [x] Crash/fault injection: crash before/after execution, ambiguous outcome,
+      failed postcondition, retry exhaustion.
+
+### M6 acceptance gates
+
+| Gate | Requirement |
+| --- | --- |
+| Classification | Deterministic and fail-closed |
+| Planning | Checkpoint-aware, immutable, expiring |
+| Persistence | Durable, append-only, auditable |
+| Concurrency | No duplicate recovery/reconciliation ownership |
+| Reconciliation | Read-only by default, bounded |
+| Safety | Unknown never becomes assumed success/failure |
+| Verification | Postconditions checked before success |
+
+**Verification evidence (2026-12-21):** `make fmt`, `make vet`, `make lint`
+(0 issues), `go test ./...`, and `make test-integration` (PostgreSQL 17:
+`internal/storage`, `internal/web`, `internal/jobs`, `internal/recovery`,
+`internal/reconciliation`, `-race -count=1`) all passed.
+
+### M6 out of scope (explicitly later milestones)
+
+Recovery Center UI, circuit breakers/dependency health, worker heartbeat and
+fencing beyond recovery leases, compensation, drift detection, release work.

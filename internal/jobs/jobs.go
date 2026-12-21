@@ -19,13 +19,16 @@ import (
 
 	"github.com/Aparnap2/flowguard/internal/domain"
 	"github.com/Aparnap2/flowguard/internal/n8n"
+	"github.com/Aparnap2/flowguard/internal/reconciliation"
 )
 
 // Defaults for the background scheduler.
 const (
-	DefaultSyncInterval = time.Minute
-	jobTimeout          = 3 * time.Minute
-	maxWorkers          = 5
+	DefaultSyncInterval      = time.Minute
+	DefaultReconcileInterval = 2 * time.Minute
+	DefaultReconcileBatch    = 25
+	jobTimeout               = 3 * time.Minute
+	maxWorkers               = 5
 )
 
 // SyncInstanceArgs asks for one n8n discovery sync.
@@ -110,10 +113,55 @@ func (w *syncAllWorker) Work(ctx context.Context, _ *river.Job[SyncAllArgs]) err
 	return errors.Join(errs...)
 }
 
+// ReconcileScanner performs one bounded read-only reconciliation scan.
+type ReconcileScanner interface {
+	Scan(ctx context.Context, maxBatch int) (reconciliation.ScanResult, error)
+}
+
+// ReconcileScanArgs asks for one bounded reconciliation scan.
+type ReconcileScanArgs struct {
+	MaxBatch int `json:"max_batch"`
+}
+
+// Kind implements river.JobArgs.
+func (ReconcileScanArgs) Kind() string { return "reconciliation.scan" }
+
+// InsertOpts bounds retries. Like the sync fan-out job this is deliberately
+// non-unique so periodic scans keep running; each scan is lease-guarded and
+// idempotent at the attempt level.
+func (ReconcileScanArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: 3}
+}
+
+type reconcileScanWorker struct {
+	river.WorkerDefaults[ReconcileScanArgs]
+	scanner ReconcileScanner
+	log     *slog.Logger
+}
+
+func (w *reconcileScanWorker) Timeout(*river.Job[ReconcileScanArgs]) time.Duration { return jobTimeout }
+
+func (w *reconcileScanWorker) Work(ctx context.Context, job *river.Job[ReconcileScanArgs]) error {
+	res, err := w.scanner.Scan(ctx, job.Args.MaxBatch)
+	if err != nil {
+		w.log.WarnContext(ctx, "background reconciliation scan incomplete", "attempt", job.Attempt,
+			"scanned", res.Scanned, "skipped", res.Skipped, "failed", res.Failed, "error", err)
+		return fmt.Errorf("reconciliation scan: %w", err)
+	}
+	w.log.InfoContext(ctx, "background reconciliation scan complete",
+		"scanned", res.Scanned, "verified", res.Verified, "mismatch", res.Mismatch,
+		"inconclusive", res.Inconclusive, "unavailable", res.Unavailable, "skipped", res.Skipped)
+	return nil
+}
+
 // Config tunes the scheduler.
 type Config struct {
 	// SyncInterval is how often all instances are synced. Zero uses the default.
 	SyncInterval time.Duration
+	// ReconcileInterval is how often incomplete operations are scanned.
+	ReconcileInterval time.Duration
+	// ReconcileBatch bounds operations inspected per scan.
+	ReconcileBatch int
 	// RunOnStart enqueues a sync as soon as the scheduler starts.
 	RunOnStart bool
 }
@@ -127,6 +175,12 @@ type Client struct {
 // New applies River's own migrations to the FlowGuard database and builds a
 // client with the n8n sync workers and a periodic fan-out job.
 func New(ctx context.Context, pool *pgxpool.Pool, syncer Syncer, log *slog.Logger, cfg Config) (*Client, error) {
+	return NewWithReconciler(ctx, pool, syncer, nil, log, cfg)
+}
+
+// NewWithReconciler is New plus an optional bounded reconciliation scanner. The
+// scanner is wired as its own periodic job only when provided.
+func NewWithReconciler(ctx context.Context, pool *pgxpool.Pool, syncer Syncer, scanner ReconcileScanner, log *slog.Logger, cfg Config) (*Client, error) {
 	if pool == nil || syncer == nil {
 		return nil, errors.New("jobs: pool and syncer are required")
 	}
@@ -139,6 +193,20 @@ func New(ctx context.Context, pool *pgxpool.Pool, syncer Syncer, log *slog.Logge
 	}
 	if interval < time.Second {
 		return nil, errors.New("jobs: sync interval must be at least 1s")
+	}
+	reconcileInterval := cfg.ReconcileInterval
+	if reconcileInterval <= 0 {
+		reconcileInterval = DefaultReconcileInterval
+	}
+	if scanner != nil && reconcileInterval < time.Second {
+		return nil, errors.New("jobs: reconcile interval must be at least 1s")
+	}
+	batch := cfg.ReconcileBatch
+	if batch <= 0 {
+		batch = DefaultReconcileBatch
+	}
+	if batch > 100 {
+		return nil, errors.New("jobs: reconcile batch must be at most 100")
 	}
 
 	driver := riverpgxv5.New(pool)
@@ -153,20 +221,31 @@ func New(ctx context.Context, pool *pgxpool.Pool, syncer Syncer, log *slog.Logge
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &syncWorker{syncer: syncer, log: log})
 	river.AddWorker(workers, &syncAllWorker{syncer: syncer, log: log})
+	periodic := []*river.PeriodicJob{
+		river.NewPeriodicJob(
+			river.PeriodicInterval(interval),
+			func() (river.JobArgs, *river.InsertOpts) { return SyncAllArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "n8n-sync-all", RunOnStart: cfg.RunOnStart},
+		),
+	}
+	if scanner != nil {
+		river.AddWorker(workers, &reconcileScanWorker{scanner: scanner, log: log})
+		periodic = append(periodic, river.NewPeriodicJob(
+			river.PeriodicInterval(reconcileInterval),
+			func() (river.JobArgs, *river.InsertOpts) {
+				return ReconcileScanArgs{MaxBatch: batch}, nil
+			},
+			&river.PeriodicJobOpts{ID: "reconciliation-scan", RunOnStart: cfg.RunOnStart},
+		))
+	}
 
 	client, err := river.NewClient(driver, &river.Config{
 		Logger: log,
 		Queues: map[string]river.QueueConfig{
 			river.QueueDefault: {MaxWorkers: maxWorkers},
 		},
-		Workers: workers,
-		PeriodicJobs: []*river.PeriodicJob{
-			river.NewPeriodicJob(
-				river.PeriodicInterval(interval),
-				func() (river.JobArgs, *river.InsertOpts) { return SyncAllArgs{}, nil },
-				&river.PeriodicJobOpts{ID: "n8n-sync-all", RunOnStart: cfg.RunOnStart},
-			),
-		},
+		Workers:      workers,
+		PeriodicJobs: periodic,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("jobs: river client: %w", err)

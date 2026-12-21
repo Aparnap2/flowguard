@@ -16,6 +16,9 @@ import (
 	"github.com/Aparnap2/flowguard/internal/jobs"
 	"github.com/Aparnap2/flowguard/internal/n8n"
 	"github.com/Aparnap2/flowguard/internal/observability"
+	"github.com/Aparnap2/flowguard/internal/operation"
+	"github.com/Aparnap2/flowguard/internal/reconciliation"
+	"github.com/Aparnap2/flowguard/internal/recovery"
 	"github.com/Aparnap2/flowguard/internal/secret"
 	"github.com/Aparnap2/flowguard/internal/storage"
 	"github.com/Aparnap2/flowguard/internal/web"
@@ -80,8 +83,35 @@ func runServe(_ []string) error {
 	if err != nil {
 		return err
 	}
+	operationService, err := operation.NewService(store, logger)
+	if err != nil {
+		return err
+	}
 
-	jobClient, err := jobs.New(ctx, store.Pool(), n8nService, logger, jobs.Config{RunOnStart: true})
+	// Recovery planning is deterministic and separate from execution. No replay
+	// executors are registered by default, so replay actions fail closed until a
+	// future milestone registers an authorized implementation.
+	recoveryRegistry := recovery.NewRegistry()
+	reconcileRegistry := reconciliation.NewRegistry()
+	if err := reconcileRegistry.Register(reconciliation.NewEvidenceStrategy()); err != nil {
+		return err
+	}
+	reconcileService, err := reconciliation.NewService(store, reconcileRegistry, reconciliation.DefaultConfig(), logger,
+		reconciliation.WithTransitioner(operationService),
+	)
+	if err != nil {
+		return err
+	}
+	_, err = recovery.NewService(store, recovery.DefaultPolicy(), logger,
+		recovery.WithContractResolver(recovery.NewStoreContractResolver(store)),
+		recovery.WithRegistry(recoveryRegistry),
+		recovery.WithReconciler(reconcileService),
+	)
+	if err != nil {
+		return err
+	}
+
+	jobClient, err := jobs.NewWithReconciler(ctx, store.Pool(), n8nService, reconcileService, logger, jobs.Config{RunOnStart: true})
 	if err != nil {
 		return err
 	}
