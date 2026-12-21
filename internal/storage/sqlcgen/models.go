@@ -23,6 +23,21 @@ type AuditEvent struct {
 	RequestID   string
 }
 
+type BusinessOperation struct {
+	ID             uuid.UUID
+	ContractID     *uuid.UUID
+	OperationType  string
+	BusinessKey    string
+	State          string
+	OutcomeSummary string
+	Version        int32
+	CorrelationID  string
+	OpenedAt       pgtype.Timestamptz
+	ClosedAt       pgtype.Timestamptz
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+}
+
 type Contract struct {
 	ID                 uuid.UUID
 	Name               string
@@ -140,6 +155,38 @@ type N8nWorkflow struct {
 	ExternalUpdatedAt pgtype.Timestamptz
 	FirstSeenAt       pgtype.Timestamptz
 	LastSeenAt        pgtype.Timestamptz
+}
+
+type OperationCheckpoint struct {
+	ID           uuid.UUID
+	OperationID  uuid.UUID
+	Name         string
+	Status       string
+	ExternalRef  string
+	ReplaySafety string
+	Evidence     []byte
+	VerifiedAt   pgtype.Timestamptz
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+}
+
+type OperationEvent struct {
+	ID                  uuid.UUID
+	OperationID         uuid.UUID
+	EventInboxID        *uuid.UUID
+	WorkflowExternalID  string
+	ExecutionExternalID string
+	LinkedAt            pgtype.Timestamptz
+}
+
+type OperationTransition struct {
+	ID          int64
+	OperationID uuid.UUID
+	FromState   string
+	ToState     string
+	Reason      string
+	Actor       string
+	OccurredAt  pgtype.Timestamptz
 }
 
 type Session struct {
