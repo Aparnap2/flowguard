@@ -3,22 +3,19 @@ package webui
 import "fmt"
 
 templ StatusPartial(status StatusView) {
-	<div class="status-row">
+	<div class="kpi-label">
 		if status.Healthy {
-			<span class="dot dot-ok"></span>
+			<span class="dot dot-ok inline-dot"></span> System Health
 		} else {
-			<span class="dot dot-bad"></span>
+			<span class="dot dot-bad inline-dot"></span> System Health
 		}
-		<div>
-			if status.Healthy {
-				<strong>Operational</strong>
-			} else {
-				<strong>Database unavailable</strong>
-			}
-			<div class="muted small">
-				Database check { fmt.Sprintf("%.1f", status.LatencyMS) } ms · checked { status.CheckedAt.UTC().Format("15:04:05 UTC") }
-			</div>
-		</div>
-		<span class="muted small right">up { status.Uptime }</span>
 	</div>
+	<div class="kpi-value kpi-value-sm">
+		if status.Healthy {
+			Operational
+		} else {
+			Degraded
+		}
+	</div>
+	<div class="kpi-sub mono">DB { fmt.Sprintf("%.1f", status.LatencyMS) }ms · up { status.Uptime }</div>
 }

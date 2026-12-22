@@ -187,7 +187,7 @@ func TestOperatorConsoleRoutesRBACAndTraceability(t *testing.T) {
 	admin := newBrowser(t, ts)
 	admin.login("admin@example.com", "secret-pass-123")
 	resp, body := admin.get("/", nil)
-	if resp.StatusCode != http.StatusOK || !strings.Contains(body, "Open discrepancies") || !strings.Contains(body, "Event Inbox") {
+	if resp.StatusCode != http.StatusOK || !strings.Contains(body, "Open Discrepancies") || !strings.Contains(body, "Event Inbox") {
 		t.Fatalf("overview missing console stats: status=%d", resp.StatusCode)
 	}
 

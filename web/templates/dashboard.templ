@@ -7,60 +7,91 @@ templ DashboardPage(data DashboardData) {
 		<div class="page-head">
 			<div>
 				<h1>Overview</h1>
-				<p class="muted">Platform health, durable event inbox, cross-system consistency and recent operator activity.</p>
+				<p class="muted">Real-time control plane health, event inbox depth, cross-system consistency and append-only audit trail.</p>
+			</div>
+			<div class="page-actions">
+				<a class="btn btn-ghost" href="/instances">n8n Instances</a>
+				<a class="btn btn-primary" href="/recovery">Recovery Center</a>
 			</div>
 		</div>
 
-		<div class="grid">
-			<section class="card" id="system-status" hx-get="/partials/status" hx-trigger="load, every 15s" hx-swap="innerHTML">
+		<div class="kpi-grid">
+			<div class={ "kpi-card", templ.KV("is-ok", data.Status.Healthy), templ.KV("is-bad", !data.Status.Healthy) } id="system-status" hx-get="/partials/status" hx-trigger="every 15s" hx-swap="innerHTML">
 				@StatusPartial(data.Status)
-			</section>
+			</div>
 
 			if data.EventStats != nil {
-				<section class="card">
-					<h2>Event Inbox</h2>
-					<dl class="facts">
-						<dt>Pending / received</dt><dd class="mono">{ strconv.FormatInt(data.EventStats.Received, 10) }</dd>
-						<dt>Retry wait</dt><dd class="mono">{ strconv.FormatInt(data.EventStats.RetryWait, 10) }</dd>
-						<dt>Dead letter</dt><dd class="mono">{ strconv.FormatInt(data.EventStats.DeadLetter, 10) }</dd>
-						<dt>Processed</dt><dd class="mono">{ strconv.FormatInt(data.EventStats.Processed, 10) }</dd>
-					</dl>
-					<div class="page-actions stack">
-						<a class="btn btn-ghost" href="/events">Open Event Inbox</a>
-					</div>
-				</section>
+				<a class="kpi-card kpi-link" href="/events">
+					<div class="kpi-label">Pending Events</div>
+					<div class="kpi-value">{ strconv.FormatInt(data.EventStats.Received+data.EventStats.RetryWait, 10) }</div>
+					<div class="kpi-sub">{ strconv.FormatInt(data.EventStats.Received, 10) } received · { strconv.FormatInt(data.EventStats.RetryWait, 10) } retry wait</div>
+				</a>
+
+				<a class={ "kpi-card kpi-link", templ.KV("is-bad", data.EventStats.DeadLetter > 0) } href="/events?status=dead_letter">
+					<div class="kpi-label">Dead Letters</div>
+					<div class="kpi-value">{ strconv.FormatInt(data.EventStats.DeadLetter, 10) }</div>
+					<div class="kpi-sub">Require inspection / replay</div>
+				</a>
+
+				<a class="kpi-card kpi-link" href="/events?status=processed">
+					<div class="kpi-label">Processed Events</div>
+					<div class="kpi-value">{ strconv.FormatInt(data.EventStats.Processed, 10) }</div>
+					<div class="kpi-sub">Last: { data.EventStats.LastProcessed }</div>
+				</a>
 			}
 
 			if data.HasConsoleStats {
-				<section class="card">
-					<h2>Consistency &amp; Recovery</h2>
-					<dl class="facts">
-						<dt>Open discrepancies</dt><dd class="mono">{ strconv.Itoa(data.OpenDiscrepancy) }</dd>
-						<dt>Operators</dt><dd>{ data.UserCount }</dd>
-						<dt>Version</dt><dd>{ data.Version }</dd>
-					</dl>
-					<div class="page-actions stack">
-						<a class="btn btn-ghost" href="/consistency">Consistency</a>
-						<a class="btn btn-primary" href="/recovery">Recovery Center</a>
-					</div>
-				</section>
-			} else {
-				<section class="card">
-					<h2>Deployment</h2>
-					<dl class="facts">
-						<dt>Version</dt><dd>{ data.Version }</dd>
-						<dt>Environment</dt><dd>{ data.Env }</dd>
-						<dt>Operators</dt><dd>{ data.UserCount }</dd>
-					</dl>
-				</section>
-
-				<section class="card">
-					<h2>Recovery Center</h2>
-					<p class="muted small">Review operations needing attention, preview deterministic recovery decisions, and inspect durable history.</p>
-					<a class="btn btn-primary" href="/recovery">Open Recovery Center</a>
-				</section>
+				<a class={ "kpi-card kpi-link", templ.KV("is-warn", data.OpenDiscrepancy > 0) } href="/consistency">
+					<div class="kpi-label">Open Discrepancies</div>
+					<div class="kpi-value">{ strconv.Itoa(data.OpenDiscrepancy) }</div>
+					<div class="kpi-sub">Cross-system M9 checks</div>
+				</a>
 			}
+
+			<div class="kpi-card">
+				<div class="kpi-label">Operators</div>
+				<div class="kpi-value">{ strconv.Itoa(data.UserCount) }</div>
+				<div class="kpi-sub">Control plane v{ data.Version }</div>
+			</div>
 		</div>
+
+		<section class="card">
+			<div class="card-head">
+				<h2>Reliability Pipeline</h2>
+				<span class="muted small">Traceability from ingestion to guarded recovery</span>
+			</div>
+			<div class="pipeline-bar">
+				<a class="pipeline-step" href="/instances">
+					<span class="step-index">01</span>
+					<strong>n8n Discovery</strong>
+					<span class="muted small">Public API sync</span>
+				</a>
+				<span class="pipeline-arrow">→</span>
+				<a class="pipeline-step" href="/events">
+					<span class="step-index">02</span>
+					<strong>Event Inbox</strong>
+					<span class="muted small">Persist-before-ack</span>
+				</a>
+				<span class="pipeline-arrow">→</span>
+				<a class="pipeline-step" href="/operations">
+					<span class="step-index">03</span>
+					<strong>Operations</strong>
+					<span class="muted small">State &amp; checkpoints</span>
+				</a>
+				<span class="pipeline-arrow">→</span>
+				<a class="pipeline-step" href="/consistency">
+					<span class="step-index">04</span>
+					<strong>Consistency</strong>
+					<span class="muted small">M8/M9 verification</span>
+				</a>
+				<span class="pipeline-arrow">→</span>
+				<a class="pipeline-step" href="/recovery">
+					<span class="step-index">05</span>
+					<strong>Recovery</strong>
+					<span class="muted small">Fail-closed &amp; audited</span>
+				</a>
+			</div>
+		</section>
 
 		<section class="card">
 			<div class="card-head">
@@ -75,17 +106,17 @@ templ DashboardPage(data DashboardData) {
 					<tbody>
 						for _, row := range data.Audit {
 							<tr>
-								<td class="mono">{ row.Time }</td>
+								<td class="mono muted nowrap">{ row.Time }</td>
 								<td><span class="tag">{ row.Action }</span></td>
-								<td>{ row.Actor }</td>
-								<td class="muted">{ row.Target }</td>
+								<td class="mono">{ row.Actor }</td>
+								<td class="mono muted">{ row.Target }</td>
 								<td class="mono muted">{ row.IP }</td>
 							</tr>
 						}
 					</tbody>
 				</table>
 			} else {
-				<p class="muted">No audit events yet.</p>
+				<div class="empty"><p class="muted">No audit events yet.</p></div>
 			}
 		</section>
 	}

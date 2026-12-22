@@ -290,6 +290,8 @@ func executionStatusClass(status string) string {
 	switch status {
 	case "success":
 		return "pill-ok"
+	case "error", "crashed":
+		return "pill-bad"
 	case "new", "running", "waiting":
 		return "pill-warn"
 	default:

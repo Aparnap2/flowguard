@@ -55,7 +55,7 @@ func TestRecoveryQueueTemplatePopulatedEmptyAndError(t *testing.T) {
 			t.Errorf("populated queue missing %q", want)
 		}
 	}
-	if !strings.Contains(out, `class="active" href="/recovery"`) && !strings.Contains(out, `href="/recovery" class="active"`) {
+	if !strings.Contains(out, `href="/recovery" class="side-link active"`) && !strings.Contains(out, `class="side-link active" href="/recovery"`) {
 		t.Error("Recovery navigation entry is not active")
 	}
 
