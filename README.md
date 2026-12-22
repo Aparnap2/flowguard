@@ -81,6 +81,15 @@ as product. See [`docs/screenshots/`](docs/screenshots/) for capture rules.
 ### Connected self-hosted n8n instance (`:5678`)
 ![Connected n8n Instance](docs/screenshots/n8n-instance.png)
 
+### n8n Executions (success + error correlated with FlowGuard)
+![n8n Executions](docs/screenshots/n8n-executions.png)
+
+### n8n Workflow — Silent Business Failure (`fg-demo-c-silent-business-failure`)
+![n8n Silent Business Failure Workflow](docs/screenshots/n8n-workflow-silent-failure.png)
+
+### n8n Workflow — Failure & Recovery (`fg-demo-b-failure-recovery`)
+![n8n Failure Recovery Workflow](docs/screenshots/n8n-workflow-failure-recovery.png)
+
 ## Architecture
 
 One Go binary, one PostgreSQL 17 database, no Python runtime, no Redis for
