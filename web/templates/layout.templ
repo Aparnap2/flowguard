@@ -88,6 +88,9 @@ templ layout(data BaseData) {
 								<span class="muted">/</span>
 								<strong>{ data.Title }</strong>
 							</div>
+							<form class="global-search" method="get" action="/operations" role="search">
+								<input type="search" name="q" placeholder="Search operation key, type, or ID…" aria-label="Search operations"/>
+							</form>
 							<div class="workspace-bar-right">
 								<a class="btn btn-ghost btn-sm" href="/recovery">Recovery Queue</a>
 								<a class="btn btn-ghost btn-sm" href="/events?status=dead_letter">Dead Letters</a>

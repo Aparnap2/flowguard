@@ -20,29 +20,41 @@ templ OperationDetailPage(data OperationDetailData) {
 			<div class="banner banner-ok">{ data.Operation.OutcomeSummary }</div>
 		}
 
+		<div class="scope-note">
+			<strong>Observed facts vs. external state:</strong> transition timestamps and checkpoints below reflect persisted FlowGuard records. Only M8 <code>confirmed</code> external effects represent independent read-only provider lookups; <code>unknown</code> outcomes are never assumed safe to replay.
+		</div>
+
 		<section class="card">
 			<div class="card-head">
-				<h2>Execution &amp; state trace</h2>
-				<span class="muted small">Append-only timeline (Jaeger-style span sequence)</span>
+				<h2>Execution &amp; state waterfall</h2>
+				<span class="muted small">Click any span to inspect actor, reason, and exact timestamp</span>
 			</div>
 			if len(data.Transitions) > 0 {
-				<div class="trace-list">
+				<div class="waterfall">
 					for _, tr := range data.Transitions {
-						<div class="trace-row">
-							<div class="trace-time mono muted">{ tr.OccurredAt }</div>
-							<div class="trace-rail">
-								<span class={ "trace-dot " + tr.StateClass }></span>
-							</div>
-							<div class="trace-body">
-								<div class="trace-title">
-									<span class="mono muted">{ tr.FromState }</span>
-									<span class="muted">→</span>
+						<details class="wf-item">
+							<summary class="wf-row">
+								<div class="wf-label">
 									<span class={ "pill " + tr.StateClass }>{ tr.ToState }</span>
-									<span class="tag mono">{ tr.Actor }</span>
+									<span class="muted small mono">{ tr.Actor }</span>
 								</div>
-								<div class="muted small">{ tr.Reason }</div>
+								<div class="wf-track">
+									<span
+										class={ "wf-bar " + tr.StateClass }
+										style={ "left:" + strconv.Itoa(tr.OffsetPct) + "%;width:" + strconv.Itoa(tr.WidthPct) + "%" }
+									></span>
+								</div>
+								<div class="wf-dur mono muted">{ tr.DurationLabel }</div>
+							</summary>
+							<div class="wf-detail">
+								<dl class="facts">
+									<dt>Transition</dt><dd class="mono">{ tr.FromState } → { tr.ToState }</dd>
+									<dt>Actor</dt><dd class="mono">{ tr.Actor }</dd>
+									<dt>Occurred</dt><dd class="mono">{ tr.OccurredAt }</dd>
+									<dt>Reason</dt><dd>{ tr.Reason }</dd>
+								</dl>
 							</div>
-						</div>
+						</details>
 					}
 				</div>
 			} else {
@@ -75,24 +87,27 @@ templ OperationDetailPage(data OperationDetailData) {
 			</section>
 
 			<section class="card">
-				<h2>Checkpoints</h2>
+				<h2>Checkpoints &amp; evidence inspector</h2>
 				if len(data.Checkpoints) > 0 {
-					<table class="table">
-						<thead>
-							<tr><th>Step</th><th>Status</th><th>Safety</th><th>Ref</th><th>Verified</th></tr>
-						</thead>
-						<tbody>
-							for _, cp := range data.Checkpoints {
-								<tr>
-									<td class="mono">{ cp.Name }</td>
-									<td><span class={ "pill " + cp.StatusClass }>{ cp.Status }</span></td>
-									<td><span class="tag">{ cp.ReplaySafety }</span></td>
-									<td class="mono muted">{ cp.ExternalRef }</td>
-									<td class="mono muted nowrap">{ cp.VerifiedAt }</td>
-								</tr>
-							}
-						</tbody>
-					</table>
+					<div class="inspector-list">
+						for _, cp := range data.Checkpoints {
+							<details class="inspector-item">
+								<summary class="inspector-summary">
+									<span class="mono">{ cp.Name }</span>
+									<span class={ "pill " + cp.StatusClass }>{ cp.Status }</span>
+									<span class="tag">{ cp.ReplaySafety }</span>
+									<span class="muted small mono right">{ cp.VerifiedAt }</span>
+								</summary>
+								<div class="inspector-body">
+									<dl class="facts">
+										<dt>External ref</dt><dd class="mono">{ cp.ExternalRef }</dd>
+										<dt>Replay safety</dt><dd>{ cp.ReplaySafety }</dd>
+									</dl>
+									<pre class="code-block stack">{ cp.Evidence }</pre>
+								</div>
+							</details>
+						}
+					</div>
 				} else {
 					<div class="empty"><p class="muted">No checkpoints recorded.</p></div>
 				}

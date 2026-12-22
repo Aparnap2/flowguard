@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -130,18 +131,30 @@ func (s *Server) operationsPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	qLower := strings.ToLower(query)
+
 	ops, err := s.operations.List(r.Context(), filter, consoleListLimit)
 	if err != nil {
 		s.log.ErrorContext(r.Context(), "list operations", "error", err)
 	}
 	rows := make([]webui.OperationListRow, 0, len(ops))
 	for _, op := range ops {
+		if qLower != "" {
+			matches := strings.Contains(strings.ToLower(op.BusinessKey), qLower) ||
+				strings.Contains(strings.ToLower(op.OperationType), qLower) ||
+				strings.Contains(strings.ToLower(op.ID.String()), qLower)
+			if !matches {
+				continue
+			}
+		}
 		rows = append(rows, operationListRow(op))
 	}
 	data := webui.OperationsData{
-		BaseData:    s.baseData(w, r, "Business Operations", "operations"),
+		BaseData:    s.baseData(w, r, "Operations Explorer", "operations"),
 		Operations:  rows,
 		StateFilter: stateFilter,
+		Query:       query,
 	}
 	s.renderPage(w, r, http.StatusOK, webui.OperationsPage(data))
 }
@@ -247,17 +260,7 @@ func (s *Server) operationDetailPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	trRows := make([]webui.OperationTransitionRow, 0, len(detail.Transitions))
-	for _, tr := range detail.Transitions {
-		trRows = append(trRows, webui.OperationTransitionRow{
-			FromState:  emptyDash(tr.FromState),
-			ToState:    string(tr.ToState),
-			StateClass: opStateClass(tr.ToState),
-			Reason:     tr.Reason,
-			Actor:      emptyDash(tr.Actor),
-			OccurredAt: tr.OccurredAt.UTC().Format(time.RFC3339),
-		})
-	}
+	trRows := buildWaterfallRows(detail.Transitions)
 
 	data := webui.OperationDetailData{
 		BaseData:    s.baseData(w, r, detail.Operation.BusinessKey, "operations"),
@@ -421,4 +424,53 @@ func maskKey(k string) string {
 		return k
 	}
 	return k[:4] + "…" + k[len(k)-4:]
+}
+
+// buildWaterfallRows maps persisted state transitions into waterfall span rows
+// using only real OccurredAt timestamps (no invented durations).
+func buildWaterfallRows(transitions []domain.OperationTransition) []webui.OperationTransitionRow {
+	rows := make([]webui.OperationTransitionRow, 0, len(transitions))
+	if len(transitions) == 0 {
+		return rows
+	}
+	start := transitions[0].OccurredAt
+	end := transitions[len(transitions)-1].OccurredAt
+	total := end.Sub(start)
+
+	for i, tr := range transitions {
+		var dur time.Duration
+		durLabel := "event"
+		offsetPct := 0
+		widthPct := 4
+		if total > 0 {
+			offsetPct = int(tr.OccurredAt.Sub(start) * 100 / total)
+			if i+1 < len(transitions) {
+				dur = transitions[i+1].OccurredAt.Sub(tr.OccurredAt)
+				if dur > 0 {
+					durLabel = dur.Round(time.Millisecond).String()
+					widthPct = int(dur * 100 / total)
+				}
+			} else {
+				durLabel = "current"
+			}
+			if widthPct < 4 {
+				widthPct = 4
+			}
+			if offsetPct+widthPct > 100 {
+				offsetPct = 100 - widthPct
+			}
+		}
+		rows = append(rows, webui.OperationTransitionRow{
+			FromState:     emptyDash(tr.FromState),
+			ToState:       string(tr.ToState),
+			StateClass:    opStateClass(tr.ToState),
+			Reason:        tr.Reason,
+			Actor:         emptyDash(tr.Actor),
+			OccurredAt:    tr.OccurredAt.UTC().Format(time.RFC3339),
+			DurationLabel: durLabel,
+			OffsetPct:     offsetPct,
+			WidthPct:      widthPct,
+		})
+	}
+	return rows
 }

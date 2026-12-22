@@ -82,6 +82,7 @@ type OperationsData struct {
 	BaseData
 	Operations  []OperationListRow
 	StateFilter string
+	Query       string
 }
 
 // OperationListRow is a display projection of a BusinessOperation.
@@ -176,14 +177,18 @@ type DiscrepancyRow struct {
 	LastDetectedAt   string
 }
 
-// OperationTransitionRow is an append-only state transition row.
+// OperationTransitionRow is an append-only state transition row with real
+// waterfall timing computed strictly from persisted timestamps.
 type OperationTransitionRow struct {
-	FromState  string
-	ToState    string
-	StateClass string
-	Reason     string
-	Actor      string
-	OccurredAt string
+	FromState     string
+	ToState       string
+	StateClass    string
+	Reason        string
+	Actor         string
+	OccurredAt    string
+	DurationLabel string
+	OffsetPct     int
+	WidthPct      int
 }
 
 // StatusView is the health snapshot rendered by the status partial.

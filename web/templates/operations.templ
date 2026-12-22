@@ -6,18 +6,33 @@ templ OperationsPage(data OperationsData) {
 	@layout(data.BaseData) {
 		<div class="page-head">
 			<div>
-				<h1>Business Operations</h1>
-				<p class="muted">Trace business-level outcomes independently of n8n execution status. Unknown and partially completed remain distinct from failed.</p>
-			</div>
-			<div class="page-actions">
-				<a class={ "btn btn-ghost", templ.KV("active", data.StateFilter == "") } href="/operations">All</a>
-				<a class={ "btn btn-ghost", templ.KV("active", data.StateFilter == "unknown") } href="/operations?state=unknown">Unknown</a>
-				<a class={ "btn btn-ghost", templ.KV("active", data.StateFilter == "partially_completed") } href="/operations?state=partially_completed">Partial</a>
-				<a class={ "btn btn-ghost", templ.KV("active", data.StateFilter == "verifying") } href="/operations?state=verifying">Verifying</a>
-				<a class={ "btn btn-ghost", templ.KV("active", data.StateFilter == "failed") } href="/operations?state=failed">Failed</a>
-				<a class={ "btn btn-ghost", templ.KV("active", data.StateFilter == "verified") } href="/operations?state=verified">Verified</a>
+				<h1>Operations Explorer</h1>
+				<p class="muted">Temporal-style execution &amp; business outcome search. Unknown and partially completed remain distinct from failed.</p>
 			</div>
 		</div>
+
+		<section class="card">
+			<div class="explorer-toolbar">
+				<form class="search-form" method="get" action="/operations">
+					if data.StateFilter != "" {
+						<input type="hidden" name="state" value={ data.StateFilter }/>
+					}
+					<input type="search" name="q" value={ data.Query } placeholder="Filter by business key, operation type, or ID…" aria-label="Filter operations"/>
+					<button class="btn btn-primary btn-sm" type="submit">Search</button>
+					if data.Query != "" || data.StateFilter != "" {
+						<a class="btn btn-ghost btn-sm" href="/operations">Clear</a>
+					}
+				</form>
+				<div class="page-actions">
+					<a class={ "btn btn-ghost btn-sm", templ.KV("active", data.StateFilter == "") } href="/operations">All</a>
+					<a class={ "btn btn-ghost btn-sm", templ.KV("active", data.StateFilter == "unknown") } href="/operations?state=unknown">Unknown</a>
+					<a class={ "btn btn-ghost btn-sm", templ.KV("active", data.StateFilter == "partially_completed") } href="/operations?state=partially_completed">Partial</a>
+					<a class={ "btn btn-ghost btn-sm", templ.KV("active", data.StateFilter == "verifying") } href="/operations?state=verifying">Verifying</a>
+					<a class={ "btn btn-ghost btn-sm", templ.KV("active", data.StateFilter == "failed") } href="/operations?state=failed">Failed</a>
+					<a class={ "btn btn-ghost btn-sm", templ.KV("active", data.StateFilter == "verified") } href="/operations?state=verified">Verified</a>
+				</div>
+			</div>
+		</section>
 
 		<section class="card">
 			<div class="card-head">
