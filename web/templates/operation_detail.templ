@@ -41,10 +41,7 @@ templ OperationDetailPage(data OperationDetailData) {
 											<span class="muted small mono">{ tr.Actor }</span>
 										</div>
 										<div class="wf-track">
-											<span
-												class={ "wf-bar " + tr.StateClass }
-												style={ "left:" + strconv.Itoa(tr.OffsetPct) + "%;width:" + strconv.Itoa(tr.WidthPct) + "%" }
-											></span>
+											<span class={ "wf-bar " + tr.StateClass + " wf-o-" + strconv.Itoa(tr.OffsetPct) + " wf-w-" + strconv.Itoa(tr.WidthPct) }></span>
 										</div>
 										<div class="wf-dur mono muted">{ tr.DurationLabel }</div>
 									</summary>

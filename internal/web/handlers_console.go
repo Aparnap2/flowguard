@@ -460,6 +460,19 @@ func buildWaterfallRows(transitions []domain.OperationTransition) []webui.Operat
 				offsetPct = 100 - widthPct
 			}
 		}
+		// Quantize to 5% buckets (0..100) so waterfall bars use pure CSS classes
+		// with zero inline style attributes (CSP-safe).
+		offsetPct = (offsetPct / 5) * 5
+		if offsetPct > 95 {
+			offsetPct = 95
+		}
+		widthPct = ((widthPct + 4) / 5) * 5
+		if widthPct < 5 {
+			widthPct = 5
+		}
+		if offsetPct+widthPct > 100 {
+			widthPct = 100 - offsetPct
+		}
 		rows = append(rows, webui.OperationTransitionRow{
 			FromState:     emptyDash(tr.FromState),
 			ToState:       string(tr.ToState),

@@ -484,6 +484,16 @@ form.inline { display: inline; margin: 0; }
 .wf-bar.pill-ok { background: var(--accent); border: none; padding: 0; }
 .wf-bar.pill-warn { background: var(--warning); border: none; padding: 0; }
 .wf-bar.pill-bad { background: var(--danger); border: none; padding: 0; }
+.wf-o-0 { left: 0%; } .wf-o-5 { left: 5%; } .wf-o-10 { left: 10%; } .wf-o-15 { left: 15%; }
+.wf-o-20 { left: 20%; } .wf-o-25 { left: 25%; } .wf-o-30 { left: 30%; } .wf-o-35 { left: 35%; }
+.wf-o-40 { left: 40%; } .wf-o-45 { left: 45%; } .wf-o-50 { left: 50%; } .wf-o-55 { left: 55%; }
+.wf-o-60 { left: 60%; } .wf-o-65 { left: 65%; } .wf-o-70 { left: 70%; } .wf-o-75 { left: 75%; }
+.wf-o-80 { left: 80%; } .wf-o-85 { left: 85%; } .wf-o-90 { left: 90%; } .wf-o-95 { left: 95%; }
+.wf-w-5 { width: 5%; } .wf-w-10 { width: 10%; } .wf-w-15 { width: 15%; } .wf-w-20 { width: 20%; }
+.wf-w-25 { width: 25%; } .wf-w-30 { width: 30%; } .wf-w-35 { width: 35%; } .wf-w-40 { width: 40%; }
+.wf-w-45 { width: 45%; } .wf-w-50 { width: 50%; } .wf-w-55 { width: 55%; } .wf-w-60 { width: 60%; }
+.wf-w-65 { width: 65%; } .wf-w-70 { width: 70%; } .wf-w-75 { width: 75%; } .wf-w-80 { width: 80%; }
+.wf-w-85 { width: 85%; } .wf-w-90 { width: 90%; } .wf-w-95 { width: 95%; } .wf-w-100 { width: 100%; }
 .wf-dur { text-align: right; font-size: .78rem; }
 .wf-detail { padding: .6rem .85rem .75rem; border-top: 1px solid var(--border-subtle); background: var(--surface); }
 

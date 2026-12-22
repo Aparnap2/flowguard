@@ -47,7 +47,9 @@ connection**, then **Sync now**.
 Real screenshots and Playwright screen recording only — never mockups presented
 as product. See [`docs/screenshots/`](docs/screenshots/) for capture rules.
 
-- **E2E walkthrough video:** [`docs/demo/flowguard-e2e-walkthrough.webm`](docs/demo/flowguard-e2e-walkthrough.webm) (1.8 MB, recorded via Playwright against live FlowGuard + PostgreSQL 17 + n8n 3.4.3).
+- **E2E walkthrough recording (auto-playing preview):**
+  ![FlowGuard E2E Walkthrough](docs/demo/flowguard-e2e-walkthrough.gif)
+  - Full-resolution video: [`docs/demo/flowguard-e2e-walkthrough.webm`](docs/demo/flowguard-e2e-walkthrough.webm) (recorded via Playwright against live FlowGuard + PostgreSQL 17 + n8n 3.4.3).
 
 ### Overview Dashboard (`/`)
 ![FlowGuard Dashboard](docs/screenshots/dashboard.png)
