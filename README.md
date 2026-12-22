@@ -64,6 +64,9 @@ as product. See [`docs/screenshots/`](docs/screenshots/) for capture rules.
 ### Business Operations Explorer (`/operations`)
 ![FlowGuard Business Operations](docs/screenshots/operations.png)
 
+### Operation Detail — Waterfall & Evidence Inspector (`/operations/{id}`)
+![FlowGuard Operation Detail](docs/screenshots/operation-detail.png)
+
 ### Consistency Center (`/consistency`)
 ![FlowGuard Consistency Center](docs/screenshots/consistency.png)
 

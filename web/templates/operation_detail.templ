@@ -4,173 +4,184 @@ import "strconv"
 
 templ OperationDetailPage(data OperationDetailData) {
 	@layout(data.BaseData) {
-		<div class="page-head">
-			<div>
-				<h1>{ data.Operation.BusinessKey }</h1>
-				<p class="muted mono">{ data.Operation.OperationType } · id:{ data.Operation.ID } · v{ strconv.Itoa(data.Operation.Version) }</p>
+		<div class="op-header">
+			<div class="op-header-left">
+				<span class={ "pill " + data.Operation.StateClass }>{ data.Operation.State }</span>
+				<h1 class="mono">{ data.Operation.BusinessKey }</h1>
+				<span class="tag mono">{ data.Operation.OperationType }</span>
+				<span class="muted small mono">v{ strconv.Itoa(data.Operation.Version) }</span>
 			</div>
 			<div class="page-actions">
-				<span class={ "pill " + data.Operation.StateClass }>{ data.Operation.State }</span>
-				<a class="btn btn-primary" href={ templ.URL("/recovery/" + data.Operation.ID) }>Open in Recovery Center</a>
-				<a class="btn btn-ghost" href="/operations">All operations</a>
+				<a class="btn btn-primary btn-sm" href={ templ.URL("/recovery/" + data.Operation.ID) }>Recovery Center</a>
+				<a class="btn btn-ghost btn-sm" href="/operations">← Operations</a>
 			</div>
 		</div>
 
 		if data.Operation.OutcomeSummary != "" {
-			<div class="banner banner-ok">{ data.Operation.OutcomeSummary }</div>
+			<div class="scope-note">
+				<strong>Outcome:</strong> { data.Operation.OutcomeSummary }
+				<span class="muted"> · local records reflect persisted facts; only M8 <code>confirmed</code> effects represent independent provider verification.</span>
+			</div>
 		}
 
-		<div class="scope-note">
-			<strong>Observed facts vs. external state:</strong> transition timestamps and checkpoints below reflect persisted FlowGuard records. Only M8 <code>confirmed</code> external effects represent independent read-only provider lookups; <code>unknown</code> outcomes are never assumed safe to replay.
-		</div>
-
-		<section class="card">
-			<div class="card-head">
-				<h2>Execution &amp; state waterfall</h2>
-				<span class="muted small">Click any span to inspect actor, reason, and exact timestamp</span>
-			</div>
-			if len(data.Transitions) > 0 {
-				<div class="waterfall">
-					for _, tr := range data.Transitions {
-						<details class="wf-item">
-							<summary class="wf-row">
-								<div class="wf-label">
-									<span class={ "pill " + tr.StateClass }>{ tr.ToState }</span>
-									<span class="muted small mono">{ tr.Actor }</span>
-								</div>
-								<div class="wf-track">
-									<span
-										class={ "wf-bar " + tr.StateClass }
-										style={ "left:" + strconv.Itoa(tr.OffsetPct) + "%;width:" + strconv.Itoa(tr.WidthPct) + "%" }
-									></span>
-								</div>
-								<div class="wf-dur mono muted">{ tr.DurationLabel }</div>
-							</summary>
-							<div class="wf-detail">
-								<dl class="facts">
-									<dt>Transition</dt><dd class="mono">{ tr.FromState } → { tr.ToState }</dd>
-									<dt>Actor</dt><dd class="mono">{ tr.Actor }</dd>
-									<dt>Occurred</dt><dd class="mono">{ tr.OccurredAt }</dd>
-									<dt>Reason</dt><dd>{ tr.Reason }</dd>
-								</dl>
-							</div>
-						</details>
-					}
-				</div>
-			} else {
-				<div class="empty"><p class="muted">No transitions recorded.</p></div>
-			}
-		</section>
-
-		<div class="grid">
-			<section class="card">
-				<h2>Correlated events &amp; executions</h2>
-				if len(data.Events) > 0 {
-					<table class="table">
-						<thead>
-							<tr><th>Event</th><th>Workflow</th><th>Execution</th><th>Linked</th></tr>
-						</thead>
-						<tbody>
-							for _, ev := range data.Events {
-								<tr>
-									<td class="mono">{ ev.EventID }</td>
-									<td class="mono muted">{ ev.WorkflowID }</td>
-									<td class="mono muted">{ ev.ExecutionID }</td>
-									<td class="mono muted nowrap">{ ev.LinkedAt }</td>
-								</tr>
-							}
-						</tbody>
-					</table>
-				} else {
-					<div class="empty"><p class="muted">No events linked.</p></div>
-				}
-			</section>
-
-			<section class="card">
-				<h2>Checkpoints &amp; evidence inspector</h2>
-				if len(data.Checkpoints) > 0 {
-					<div class="inspector-list">
-						for _, cp := range data.Checkpoints {
-							<details class="inspector-item">
-								<summary class="inspector-summary">
-									<span class="mono">{ cp.Name }</span>
-									<span class={ "pill " + cp.StatusClass }>{ cp.Status }</span>
-									<span class="tag">{ cp.ReplaySafety }</span>
-									<span class="muted small mono right">{ cp.VerifiedAt }</span>
-								</summary>
-								<div class="inspector-body">
-									<dl class="facts">
-										<dt>External ref</dt><dd class="mono">{ cp.ExternalRef }</dd>
-										<dt>Replay safety</dt><dd>{ cp.ReplaySafety }</dd>
-									</dl>
-									<pre class="code-block stack">{ cp.Evidence }</pre>
-								</div>
-							</details>
-						}
+		<div class="split-pane">
+			<div class="split-main">
+				<section class="panel">
+					<div class="panel-head">
+						<h2>Execution waterfall</h2>
+						<span class="muted small mono">{ strconv.Itoa(len(data.Transitions)) } spans</span>
 					</div>
-				} else {
-					<div class="empty"><p class="muted">No checkpoints recorded.</p></div>
-				}
-			</section>
+					if len(data.Transitions) > 0 {
+						<div class="waterfall">
+							for _, tr := range data.Transitions {
+								<details class="wf-item" open>
+									<summary class="wf-row">
+										<div class="wf-label">
+											<span class={ "pill " + tr.StateClass }>{ tr.ToState }</span>
+											<span class="muted small mono">{ tr.Actor }</span>
+										</div>
+										<div class="wf-track">
+											<span
+												class={ "wf-bar " + tr.StateClass }
+												style={ "left:" + strconv.Itoa(tr.OffsetPct) + "%;width:" + strconv.Itoa(tr.WidthPct) + "%" }
+											></span>
+										</div>
+										<div class="wf-dur mono muted">{ tr.DurationLabel }</div>
+									</summary>
+									<div class="wf-detail">
+										<span class="mono muted">{ tr.FromState } → { tr.ToState }</span>
+										<span class="muted"> · </span>
+										<span>{ tr.Reason }</span>
+										<span class="muted mono small right">{ tr.OccurredAt }</span>
+									</div>
+								</details>
+							}
+						</div>
+					} else {
+						<div class="empty"><p class="muted">No transitions recorded.</p></div>
+					}
+				</section>
+
+				<section class="panel">
+					<div class="panel-head">
+						<h2>Correlated events &amp; n8n executions</h2>
+						<span class="muted small mono">{ strconv.Itoa(len(data.Events)) } linked</span>
+					</div>
+					if len(data.Events) > 0 {
+						<table class="table">
+							<thead>
+								<tr><th>Event</th><th>Workflow</th><th>Execution</th><th>Linked</th></tr>
+							</thead>
+							<tbody>
+								for _, ev := range data.Events {
+									<tr>
+										<td class="mono">{ ev.EventID }</td>
+										<td class="mono muted">{ ev.WorkflowID }</td>
+										<td class="mono muted">{ ev.ExecutionID }</td>
+										<td class="mono muted nowrap">{ ev.LinkedAt }</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					} else {
+						<div class="empty"><p class="muted">No events linked.</p></div>
+					}
+				</section>
+
+				<section class="panel">
+					<div class="panel-head">
+						<h2>Consistency evaluations (M9)</h2>
+						<span class="muted small mono">{ strconv.Itoa(len(data.Consistency)) } runs</span>
+					</div>
+					if len(data.Consistency) > 0 {
+						<table class="table">
+							<thead>
+								<tr><th>Run</th><th>Status</th><th>Effects</th><th>Conf.</th><th>Disc.</th><th>Unk.</th><th>Summary</th><th>Evaluated</th></tr>
+							</thead>
+							<tbody>
+								for _, cr := range data.Consistency {
+									<tr>
+										<td class="mono">{ cr.ID }</td>
+										<td><span class={ "pill " + cr.StatusClass }>{ cr.Status }</span></td>
+										<td class="mono">{ strconv.Itoa(cr.TotalEffects) }</td>
+										<td class="mono">{ strconv.Itoa(cr.ConfirmedCount) }</td>
+										<td class="mono">{ strconv.Itoa(cr.DiscrepancyCount) }</td>
+										<td class="mono">{ strconv.Itoa(cr.UnknownCount) }</td>
+										<td class="muted small">{ cr.Summary } <span class="mono">({ cr.EvaluatorVersion })</span></td>
+										<td class="mono muted nowrap">{ cr.EvaluatedAt }</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					} else {
+						<div class="empty"><p class="muted">No consistency evaluations recorded yet.</p></div>
+					}
+				</section>
+			</div>
+
+			<aside class="inspector-pane">
+				<section class="panel">
+					<div class="panel-head">
+						<h2>Evidence inspector</h2>
+						<span class="muted small mono">id:{ data.Operation.ID[:8] }</span>
+					</div>
+					<dl class="facts">
+						<dt>State</dt><dd><span class={ "pill " + data.Operation.StateClass }>{ data.Operation.State }</span></dd>
+						<dt>Updated</dt><dd class="mono small">{ data.Operation.UpdatedAt }</dd>
+						<dt>Checkpoints</dt><dd class="mono">{ strconv.Itoa(len(data.Checkpoints)) }</dd>
+						<dt>Effects (M8)</dt><dd class="mono">{ strconv.Itoa(len(data.Effects)) }</dd>
+					</dl>
+				</section>
+
+				<section class="panel">
+					<div class="panel-head">
+						<h2>External effects (M8)</h2>
+						<span class="muted small">Read-only</span>
+					</div>
+					if len(data.Effects) > 0 {
+						<div class="inspector-list">
+							for _, ef := range data.Effects {
+								<div class="effect-card">
+									<div class="effect-head">
+										<span class="mono"><strong>{ ef.Provider }</strong> · { ef.EffectType }</span>
+										<span class={ "pill " + ef.StatusClass }>{ ef.Status }</span>
+									</div>
+									<div class="muted small mono">key: { ef.IdempotencyKey } · ref: { ef.ExternalRef }</div>
+									<div class="muted small mono">verified: { ef.LastVerifiedAt }</div>
+								</div>
+							}
+						</div>
+					} else {
+						<p class="muted small">No external effects registered.</p>
+					}
+				</section>
+
+				<section class="panel">
+					<div class="panel-head">
+						<h2>Checkpoints</h2>
+						<span class="muted small">Click to inspect JSON</span>
+					</div>
+					if len(data.Checkpoints) > 0 {
+						<div class="inspector-list">
+							for _, cp := range data.Checkpoints {
+								<details class="inspector-item">
+									<summary class="inspector-summary">
+										<span class="mono">{ cp.Name }</span>
+										<span class={ "pill " + cp.StatusClass }>{ cp.Status }</span>
+										<span class="tag">{ cp.ReplaySafety }</span>
+									</summary>
+									<div class="inspector-body">
+										<div class="muted small mono">ref: { cp.ExternalRef } · { cp.VerifiedAt }</div>
+										<pre class="code-block stack">{ cp.Evidence }</pre>
+									</div>
+								</details>
+							}
+						</div>
+					} else {
+						<p class="muted small">No checkpoints recorded.</p>
+					}
+				</section>
+			</aside>
 		</div>
-
-		<section class="card">
-			<div class="card-head">
-				<h2>External effects (M8)</h2>
-				<span class="muted small">Read-only verification status</span>
-			</div>
-			if len(data.Effects) > 0 {
-				<table class="table">
-					<thead>
-						<tr><th>Provider</th><th>Effect</th><th>Checkpoint</th><th>Status</th><th>Idempotency key</th><th>Ref</th><th>Last verified</th></tr>
-					</thead>
-					<tbody>
-						for _, ef := range data.Effects {
-							<tr>
-								<td class="mono">{ ef.Provider }</td>
-								<td class="mono">{ ef.EffectType }</td>
-								<td class="mono muted">{ ef.CheckpointName }</td>
-								<td><span class={ "pill " + ef.StatusClass }>{ ef.Status }</span></td>
-								<td class="mono muted">{ ef.IdempotencyKey }</td>
-								<td class="mono muted">{ ef.ExternalRef }</td>
-								<td class="mono muted nowrap">{ ef.LastVerifiedAt }</td>
-							</tr>
-						}
-					</tbody>
-				</table>
-			} else {
-				<div class="empty"><p class="muted">No external effects registered for this operation.</p></div>
-			}
-		</section>
-
-		<section class="card">
-			<div class="card-head">
-				<h2>Consistency history (M9)</h2>
-				<span class="muted small">Immutable evaluations</span>
-			</div>
-			if len(data.Consistency) > 0 {
-				<table class="table">
-					<thead>
-						<tr><th>Run</th><th>Status</th><th>Effects</th><th>Confirmed</th><th>Discrepancies</th><th>Unknown</th><th>Summary</th><th>Evaluated</th></tr>
-					</thead>
-					<tbody>
-						for _, cr := range data.Consistency {
-							<tr>
-								<td class="mono">{ cr.ID }</td>
-								<td><span class={ "pill " + cr.StatusClass }>{ cr.Status }</span></td>
-								<td class="mono">{ strconv.Itoa(cr.TotalEffects) }</td>
-								<td class="mono">{ strconv.Itoa(cr.ConfirmedCount) }</td>
-								<td class="mono">{ strconv.Itoa(cr.DiscrepancyCount) }</td>
-								<td class="mono">{ strconv.Itoa(cr.UnknownCount) }</td>
-								<td class="muted small">{ cr.Summary } <span class="mono">({ cr.EvaluatorVersion })</span></td>
-								<td class="mono muted nowrap">{ cr.EvaluatedAt }</td>
-							</tr>
-						}
-					</tbody>
-				</table>
-			} else {
-				<div class="empty"><p class="muted">No consistency evaluations recorded yet.</p></div>
-			}
-		</section>
 	}
 }
