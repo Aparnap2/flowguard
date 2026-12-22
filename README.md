@@ -156,6 +156,7 @@ flowchart LR
 | **M10** | Explicit Opt-In Compensation: versioned `compensation_contracts`, irreversible refusal, hash-bound expiring approvals, fail-closed executor, independent post-verification | ✅ Verified |
 | **M11** | Bounded Drift Detection: configurable thresholds, deduplicated `drift_findings`, auto-resolution when cleared (`migrations/0010_drift.sql`, `internal/drift`) | ✅ Verified |
 | **M12** | Deterministic Failure-Injection Lab: provider simulators with durable side-effect ledgers proving 0 duplicate writes on timeout-after-commit and conflicts (`internal/failurelab`) | ✅ Verified |
+| **M13** | Reliability Validation Suite: Process Explorer unit + PostgreSQL integration tests, automated backup & clean restore verification scripts (`scripts/backup-db.sh`, `scripts/restore-verify.sh`), live DB restart recovery drill (`537 ms`), updated E2E recording ([report](docs/operations/m13-reliability-validation.md)) | ✅ Verified |
 
 ### Reference demos
 - [Retail Fulfillment Demo](testdata/demos/retail-fulfillment/README.md) — models order intake, courier booking, packing video evidence (timeout-after-commit), and accounting reconciliation (conflict).
