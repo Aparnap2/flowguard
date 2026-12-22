@@ -56,3 +56,10 @@ SELECT DISTINCT operation_type
 FROM business_operations
 ORDER BY operation_type ASC
 LIMIT 50;
+
+-- name: ListOperationIDsByTransition :many
+SELECT DISTINCT t.operation_id
+FROM operation_transitions t
+WHERE COALESCE(NULLIF(t.from_state, ''), 'start') = $1
+  AND t.to_state = $2
+LIMIT 200;

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -138,8 +139,31 @@ func (s *Server) operationsPage(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log.ErrorContext(r.Context(), "list operations", "error", err)
 	}
+	fromEdge := strings.TrimSpace(r.URL.Query().Get("from"))
+	toEdge := strings.TrimSpace(r.URL.Query().Get("to"))
+	var allowedEdge map[uuid.UUID]struct{}
+	if fromEdge != "" && toEdge != "" {
+		if edgeStore, ok := s.process.(interface {
+			ListOperationIDsByTransition(context.Context, string, string) ([]uuid.UUID, error)
+		}); ok {
+			ids, eErr := edgeStore.ListOperationIDsByTransition(r.Context(), fromEdge, toEdge)
+			if eErr != nil {
+				s.log.ErrorContext(r.Context(), "filter operations by transition", "from", fromEdge, "to", toEdge, "error", eErr)
+			} else {
+				allowedEdge = make(map[uuid.UUID]struct{}, len(ids))
+				for _, id := range ids {
+					allowedEdge[id] = struct{}{}
+				}
+			}
+		}
+	}
 	rows := make([]webui.OperationListRow, 0, len(ops))
 	for _, op := range ops {
+		if allowedEdge != nil {
+			if _, ok := allowedEdge[op.ID]; !ok {
+				continue
+			}
+		}
 		if qLower != "" {
 			matches := strings.Contains(strings.ToLower(op.BusinessKey), qLower) ||
 				strings.Contains(strings.ToLower(op.OperationType), qLower) ||

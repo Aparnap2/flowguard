@@ -165,7 +165,7 @@ func (s *Server) processExplorerPage(w http.ResponseWriter, r *http.Request) {
 			IsRework:        rework,
 			IsException:     exc,
 			SharePct:        fmt.Sprintf("%.0f%%", share),
-			Href:            "/operations?state=" + e.ToState,
+			Href:            "/operations?from=" + e.FromState + "&to=" + e.ToState,
 		}
 		table = append(table, row)
 		if exc && len(deviations) < 6 {
@@ -186,7 +186,7 @@ func (s *Server) processExplorerPage(w http.ResponseWriter, r *http.Request) {
 	if bottleneck.ToState != "" && bottleneck.AvgDurationMs > 0 {
 		bLabel = bottleneck.FromState + " → " + bottleneck.ToState
 		bTime = formatDurationMs(bottleneck.AvgDurationMs)
-		bHref = "/operations?state=" + bottleneck.ToState
+		bHref = "/operations?from=" + bottleneck.FromState + "&to=" + bottleneck.ToState
 	}
 
 	data := webui.ProcessExplorerData{

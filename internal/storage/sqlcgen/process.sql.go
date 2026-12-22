@@ -7,6 +7,8 @@ package sqlcgen
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
 
 const getProcessNodeCounts = `-- name: GetProcessNodeCounts :many
@@ -135,6 +137,39 @@ func (q *Queries) GetProcessTransitions(ctx context.Context, dollar_1 string) ([
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOperationIDsByTransition = `-- name: ListOperationIDsByTransition :many
+SELECT DISTINCT t.operation_id
+FROM operation_transitions t
+WHERE COALESCE(NULLIF(t.from_state, ''), 'start') = $1
+  AND t.to_state = $2
+LIMIT 200
+`
+
+type ListOperationIDsByTransitionParams struct {
+	FromState string
+	ToState   string
+}
+
+func (q *Queries) ListOperationIDsByTransition(ctx context.Context, arg ListOperationIDsByTransitionParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listOperationIDsByTransition, arg.FromState, arg.ToState)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var operation_id uuid.UUID
+		if err := rows.Scan(&operation_id); err != nil {
+			return nil, err
+		}
+		items = append(items, operation_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

@@ -3,8 +3,20 @@ package storage
 import (
 	"context"
 
+	"github.com/google/uuid"
+
 	"github.com/Aparnap2/flowguard/internal/domain"
+	"github.com/Aparnap2/flowguard/internal/storage/sqlcgen"
 )
+
+// ListOperationIDsByTransition returns distinct operation IDs that recorded the
+// directed transition (fromState -> toState). Empty from_state is matched as "start".
+func (s *Store) ListOperationIDsByTransition(ctx context.Context, fromState, toState string) ([]uuid.UUID, error) {
+	return s.q.ListOperationIDsByTransition(ctx, sqlcgen.ListOperationIDsByTransitionParams{
+		FromState: fromState,
+		ToState:   toState,
+	})
+}
 
 // GetProcessGraph computes the directed state-transition process map strictly
 // from persisted operation_transitions in PostgreSQL.
