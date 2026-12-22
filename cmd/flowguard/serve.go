@@ -156,6 +156,7 @@ func runServe(_ []string) error {
 		Events:         eventService,
 		Verification:   verificationService,
 		Consistency:    consistencyService,
+		Process:        store,
 		Version:        version,
 		Commit:         commit,
 	})

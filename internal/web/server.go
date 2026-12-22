@@ -104,6 +104,12 @@ type ConsistencyService interface {
 	ListOpenDiscrepancies(ctx context.Context, limit int) ([]domain.Discrepancy, error)
 }
 
+// ProcessGraphStore derives the real process map from persisted transitions.
+// It is satisfied by *storage.Store.
+type ProcessGraphStore interface {
+	GetProcessGraph(ctx context.Context, operationType string) (domain.ProcessGraph, error)
+}
+
 // Deps are the server's collaborators.
 type Deps struct {
 	Config         config.Config
@@ -120,6 +126,7 @@ type Deps struct {
 	Events         EventService
 	Verification   VerificationService
 	Consistency    ConsistencyService
+	Process        ProcessGraphStore
 	Version        string
 	Commit         string
 }
@@ -140,6 +147,7 @@ type Server struct {
 	events         EventService
 	verification   VerificationService
 	consistency    ConsistencyService
+	process        ProcessGraphStore
 	version        string
 	commit         string
 	started        time.Time
@@ -165,6 +173,7 @@ func NewServer(d Deps) (*Server, error) {
 		events:         d.Events,
 		verification:   d.Verification,
 		consistency:    d.Consistency,
+		process:        d.Process,
 		version:        d.Version,
 		commit:         d.Commit,
 		started:        time.Now(),
@@ -219,6 +228,7 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/contracts/{id}/runs/{runID}", s.contractRunDetail)
 
 			r.Get("/events", s.eventsPage)
+			r.Get("/process", s.processExplorerPage)
 			r.Get("/operations", s.operationsPage)
 			r.Get("/operations/{id}", s.operationDetailPage)
 			r.Get("/consistency", s.consistencyPage)

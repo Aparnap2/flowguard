@@ -1,0 +1,149 @@
+package webui
+
+import "strconv"
+
+templ ProcessExplorerPage(data ProcessExplorerData) {
+	@layout(data.BaseData) {
+		<div class="op-header">
+			<div class="op-header-left">
+				<h1>Process Explorer</h1>
+				<span class="tag mono">{ strconv.Itoa(data.TotalNodes) } stages</span>
+				<span class="tag mono">{ strconv.Itoa(data.TotalEdges) } paths</span>
+			</div>
+			<div class="page-actions">
+				<a class={ "btn btn-ghost btn-sm", templ.KV("active", data.OperationType == "") } href="/process">All types</a>
+				for _, t := range data.AvailableTypes {
+					<a class={ "btn btn-ghost btn-sm", templ.KV("active", data.OperationType == t) } href={ templ.URL("/process?type=" + t) }>{ t }</a>
+				}
+			</div>
+		</div>
+
+		<div class="scope-note">
+			<strong>Derived strictly from persisted records:</strong> every stage and arrow below is aggregated directly from PostgreSQL <code>operation_transitions</code>. Click any stage or path to drill into the underlying operations. No paths are invented.
+		</div>
+
+		<section class="panel">
+			<div class="panel-head">
+				<h2>Observed execution graph</h2>
+				<span class="muted small">Click any node or edge to filter Operations Explorer</span>
+			</div>
+			if len(data.Nodes) > 0 {
+				<div class="process-canvas">
+					<svg viewBox="0 0 1120 380" class="process-svg" role="img" aria-label="Observed business operation transition graph">
+						<defs>
+							<marker id="fg-arrow-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+								<path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"></path>
+							</marker>
+							<marker id="fg-arrow-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+								<path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"></path>
+							</marker>
+							<marker id="fg-arrow-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+								<path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171"></path>
+							</marker>
+							<marker id="fg-arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+								<path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"></path>
+							</marker>
+						</defs>
+
+						for _, e := range data.Edges {
+							<a href={ templ.URL(e.Href) }>
+								<path
+									d={ e.PathD }
+									fill="none"
+									stroke={ e.StrokeColor }
+									stroke-width={ strconv.Itoa(e.StrokeWidth) }
+									stroke-opacity="0.85"
+									marker-end={ edgeMarker(e.StrokeColor) }
+									class="process-edge"
+								></path>
+								<g transform={ "translate(" + strconv.Itoa(e.LabelX) + "," + strconv.Itoa(e.LabelY) + ")" }>
+									<rect x="-18" y="-10" width="36" height="20" rx="10" fill="#090d13" stroke={ e.StrokeColor } stroke-width="1"></rect>
+									<text x="0" y="4" text-anchor="middle" fill="#e2e8f0" font-size="11" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">{ strconv.FormatInt(e.TransitionCount, 10) }</text>
+								</g>
+							</a>
+						}
+
+						for _, n := range data.Nodes {
+							<a href={ templ.URL(n.Href) }>
+								<g class="process-node">
+									<rect
+										x={ strconv.Itoa(n.X) }
+										y={ strconv.Itoa(n.Y) }
+										width={ strconv.Itoa(n.Width) }
+										height={ strconv.Itoa(n.Height) }
+										rx="8"
+										fill={ n.FillColor }
+										stroke={ n.StrokeColor }
+										stroke-width="1.6"
+									></rect>
+									<text
+										x={ strconv.Itoa(n.X + n.Width/2) }
+										y={ strconv.Itoa(n.Y + 26) }
+										text-anchor="middle"
+										fill={ n.TextColor }
+										font-size="12"
+										font-weight="600"
+										font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+									>{ n.Label }</text>
+									<text
+										x={ strconv.Itoa(n.X + n.Width/2) }
+										y={ strconv.Itoa(n.Y + 46) }
+										text-anchor="middle"
+										fill="#8b9bb4"
+										font-size="11"
+										font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+									>{ strconv.FormatInt(n.OperationCount, 10) } ops · { strconv.FormatInt(n.EntryCount, 10) } hits</text>
+								</g>
+							</a>
+						}
+					</svg>
+				</div>
+			} else {
+				<div class="empty">
+					<p>No persisted operation transitions yet.</p>
+					<p class="muted small">Once inbound events create and advance Business Operations, the real execution paths appear here automatically.</p>
+				</div>
+			}
+		</section>
+
+		<section class="panel">
+			<div class="panel-head">
+				<h2>Observed transitions</h2>
+				<span class="muted small mono">{ strconv.Itoa(len(data.TransitionTable)) } distinct edges</span>
+			</div>
+			if len(data.TransitionTable) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>From stage</th><th>To stage</th><th>Transitions</th><th>Operations</th><th></th></tr>
+					</thead>
+					<tbody>
+						for _, row := range data.TransitionTable {
+							<tr>
+								<td class="mono muted">{ row.FromState }</td>
+								<td><span class={ "pill " + row.StateClass }>{ row.ToState }</span></td>
+								<td class="mono">{ strconv.FormatInt(row.TransitionCount, 10) }</td>
+								<td class="mono">{ strconv.FormatInt(row.OperationCount, 10) }</td>
+								<td class="right"><a class="btn btn-ghost btn-sm" href={ templ.URL(row.Href) }>Inspect ops</a></td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty"><p class="muted">No transitions recorded.</p></div>
+			}
+		</section>
+	}
+}
+
+func edgeMarker(color string) string {
+	switch color {
+	case "#34d399":
+		return "url(#fg-arrow-ok)"
+	case "#fbbf24":
+		return "url(#fg-arrow-warn)"
+	case "#f87171":
+		return "url(#fg-arrow-bad)"
+	default:
+		return "url(#fg-arrow-muted)"
+	}
+}

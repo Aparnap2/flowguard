@@ -28,6 +28,9 @@ templ layout(data BaseData) {
 								<a href="/" class={ "side-link", templ.KV("active", data.Active == "dashboard") }>
 									<span class="nav-dot"></span>Overview
 								</a>
+								<a href="/process" class={ "side-link", templ.KV("active", data.Active == "process") }>
+									<span class="nav-dot"></span>Process Explorer
+								</a>
 								<a href="/events" class={ "side-link", templ.KV("active", data.Active == "events") }>
 									<span class="nav-dot"></span>Event Inbox
 								</a>

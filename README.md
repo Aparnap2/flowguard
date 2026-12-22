@@ -54,6 +54,9 @@ as product. See [`docs/screenshots/`](docs/screenshots/) for capture rules.
 ### Overview Dashboard (`/`)
 ![FlowGuard Dashboard](docs/screenshots/dashboard.png)
 
+### Process Explorer (`/process`)
+![FlowGuard Process Explorer](docs/screenshots/process-explorer.png)
+
 ### n8n Instances (`/instances`)
 ![FlowGuard n8n Instances](docs/screenshots/instances.png)
 

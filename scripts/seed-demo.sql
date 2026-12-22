@@ -107,6 +107,25 @@ BEGIN
             (v_op_202, 'verifying', 'partially_completed', 'courier confirmed, video unknown, accounting conflict', 'consistency-v1', v_now - interval '2 minutes');
     END IF;
 
+    -- Happy path transitions for ORD-201 (verified)
+    IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_201) THEN
+        INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
+            (v_op_201, '', 'received', 'inbound order event persisted', 'event-inbox', v_now - interval '24 minutes'),
+            (v_op_201, 'received', 'validating', 'contract v1 attached', 'n8n-adapter', v_now - interval '23 minutes 50 seconds'),
+            (v_op_201, 'validating', 'processing', 'n8n execution 183 started', 'n8n-adapter', v_now - interval '23 minutes 30 seconds'),
+            (v_op_201, 'processing', 'verifying', 'n8n execution 183 succeeded; awaiting external verification', 'n8n-adapter', v_now - interval '22 minutes 30 seconds'),
+            (v_op_201, 'verifying', 'verified', '3/3 external effects confirmed', 'consistency-v1', v_now - interval '22 minutes');
+    END IF;
+
+    -- Timeout path transitions for ORD-203 (unknown)
+    IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_203) THEN
+        INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
+            (v_op_203, '', 'received', 'inbound order event persisted', 'event-inbox', v_now - interval '5 minutes'),
+            (v_op_203, 'received', 'validating', 'contract v1 attached', 'n8n-adapter', v_now - interval '4 minutes 50 seconds'),
+            (v_op_203, 'validating', 'processing', 'n8n execution 181 started', 'n8n-adapter', v_now - interval '4 minutes 40 seconds'),
+            (v_op_203, 'processing', 'unknown', 'n8n execution 181 timed out; external state unconfirmed', 'n8n-adapter', v_now - interval '4 minutes');
+    END IF;
+
     -- External Effects (M8) for ORD-202
     INSERT INTO external_effects (id, operation_id, checkpoint_name, provider, effect_type, idempotency_key, external_ref, expected_state, verification_status, last_verified_at)
     VALUES

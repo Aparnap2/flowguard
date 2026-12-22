@@ -191,6 +191,59 @@ type OperationTransitionRow struct {
 	WidthPct      int
 }
 
+// ProcessExplorerData backs the Processity-inspired interactive SVG process map.
+type ProcessExplorerData struct {
+	BaseData
+	OperationType   string
+	AvailableTypes  []string
+	TotalNodes      int
+	TotalEdges      int
+	TotalOps        int64
+	Nodes           []ProcessNodeView
+	Edges           []ProcessEdgeView
+	TransitionTable []ProcessEdgeRow
+}
+
+// ProcessNodeView holds deterministic SVG coordinates and counts for one stage.
+type ProcessNodeView struct {
+	State          string
+	Label          string
+	X              int
+	Y              int
+	Width          int
+	Height         int
+	OperationCount int64
+	EntryCount     int64
+	StrokeColor    string
+	FillColor      string
+	TextColor      string
+	Href           string
+}
+
+// ProcessEdgeView holds deterministic SVG path geometry for one transition edge.
+type ProcessEdgeView struct {
+	FromState       string
+	ToState         string
+	PathD           string
+	LabelX          int
+	LabelY          int
+	StrokeColor     string
+	StrokeWidth     int
+	TransitionCount int64
+	OperationCount  int64
+	Href            string
+}
+
+// ProcessEdgeRow backs the clickable transition breakdown table.
+type ProcessEdgeRow struct {
+	FromState       string
+	ToState         string
+	StateClass      string
+	TransitionCount int64
+	OperationCount  int64
+	Href            string
+}
+
 // StatusView is the health snapshot rendered by the status partial.
 type StatusView struct {
 	Healthy   bool
