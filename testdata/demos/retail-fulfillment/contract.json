@@ -1,0 +1,24 @@
+[
+  {
+    "id": "order-shape",
+    "kind": "schema",
+    "schema": {
+      "type": "object",
+      "required": ["order_id", "courier_awb", "packing_video_ref", "invoice_total"],
+      "properties": {
+        "order_id": { "type": "string", "minLength": 1 },
+        "courier_awb": { "type": "string", "minLength": 1 },
+        "packing_video_ref": { "type": "string", "minLength": 1 },
+        "invoice_total": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  {
+    "id": "order-business-invariants",
+    "kind": "business_rule",
+    "conditions": [
+      { "path": "order_id", "op": "matches", "value": "^ORD-[0-9]+$" },
+      { "path": "invoice_total", "op": "gt", "value": 0 }
+    ]
+  }
+]

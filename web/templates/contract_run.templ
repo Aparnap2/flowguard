@@ -1,0 +1,75 @@
+package webui
+
+import "strconv"
+
+templ ContractRunPage(data ContractRunDetailData) {
+	@layout(data.BaseData) {
+		<div class="page-head">
+			<div>
+				<h1>Run { data.Run.ID[:8] } · { data.Contract.Name }</h1>
+				<p class="muted mono">Contract v{ strconv.Itoa(data.Run.Version) } · { data.Run.CreatedAt }</p>
+			</div>
+			<div class="page-actions">
+				<span class={ "pill " + data.Run.StatusClass }>{ data.Run.StatusLabel }</span>
+				if data.Run.Regression {
+					<span class="pill pill-bad">regression</span>
+				}
+				<a class="btn btn-ghost" href={ templ.URL("/contracts/" + data.Contract.ID) }>Back to contract</a>
+			</div>
+		</div>
+
+		if data.Run.Regression {
+			<div class="banner banner-error" id="regression-banner">
+				<strong>Regression detected:</strong> this run failed after a previously passing run
+				if data.Run.RegressedFromRunID != "" {
+					(last passing run <a href={ templ.URL("/contracts/" + data.Contract.ID + "/runs/" + data.Run.RegressedFromRunID) } class="mono">{ data.Run.RegressedFromRunID[:8] }</a>).
+				}
+			</div>
+		}
+
+		<section class="card">
+			<div class="card-head">
+				<h2>Rule results</h2>
+				<span class="muted small">{ data.Run.Summary }</span>
+			</div>
+			if len(data.Results) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Rule ID</th><th>Kind</th><th>Evaluator</th><th>Outcome</th><th>Message</th></tr>
+					</thead>
+					<tbody>
+						for _, res := range data.Results {
+							<tr>
+								<td class="mono">{ res.RuleID }</td>
+								<td><span class="tag">{ res.RuleKind }</span></td>
+								<td class="mono muted">{ res.Evaluator }</td>
+								<td><span class={ "pill " + res.StatusClass }>{ res.StatusLabel }</span></td>
+								<td>
+									{ res.Message }
+									if res.Details != "" {
+										<div class="mono muted small">{ res.Details }</div>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty">
+					<p>No rule results recorded for this run.</p>
+				</div>
+			}
+		</section>
+
+		<div class="grid stack">
+			<section class="card">
+				<h2>Output sample</h2>
+				<pre class="code-block">{ data.OutputSample }</pre>
+			</section>
+			<section class="card">
+				<h2>Input sample</h2>
+				<pre class="code-block">{ data.InputSample }</pre>
+			</section>
+		</div>
+	}
+}

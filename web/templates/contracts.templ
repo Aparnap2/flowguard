@@ -1,0 +1,105 @@
+package webui
+
+import "strconv"
+
+templ ContractsPage(data ContractsData) {
+	@layout(data.BaseData) {
+		<div class="page-head">
+			<div>
+				<h1>Workflow Contracts</h1>
+				<p class="muted">Define deterministic expectations for workflow outputs and verify business outcomes in the Test Lab.</p>
+			</div>
+		</div>
+
+		if data.CanWrite {
+			<section class="card">
+				<h2>Create contract</h2>
+				<form method="post" action="/contracts">
+					<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+					<div class="form-grid">
+						<div class="field">
+							<label for="contract-name">Name</label>
+							<input id="contract-name" name="name" type="text" required maxlength="120" value={ data.FormName } placeholder="Invoice processing invariant" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label for="contract-wf-id">Workflow ID (optional)</label>
+							<input id="contract-wf-id" name="workflow_external_id" type="text" maxlength="120" value={ data.FormWfID } placeholder="n8n workflow ID" autocomplete="off"/>
+						</div>
+					</div>
+					<div class="field">
+						<label for="contract-desc">Description</label>
+						<input id="contract-desc" name="description" type="text" maxlength="1000" value={ data.FormDesc } placeholder="Verifies invoice shape and business totals"/>
+					</div>
+					<div class="field">
+						<label for="contract-rules">Rules (JSON array: schema, exact, regex, business_rule, optional llm_judge)</label>
+						<textarea id="contract-rules" name="rules_json" rows="8" required placeholder={ `[{"id":"shape","kind":"schema","schema":{"type":"object","required":["invoice_id","total"]}}]` }>{ data.FormRules }</textarea>
+					</div>
+					<button class="btn btn-primary" type="submit">Create contract</button>
+				</form>
+			</section>
+		}
+
+		<section class="card stack">
+			<div class="card-head">
+				<h2>Contracts</h2>
+				<span class="muted small">{ strconv.Itoa(len(data.Contracts)) } total</span>
+			</div>
+			if len(data.Contracts) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Name</th><th>Workflow</th><th>Version</th><th>Last run</th><th>Updated</th><th></th></tr>
+					</thead>
+					<tbody>
+						for _, c := range data.Contracts {
+							<tr>
+								<td>
+									<a href={ templ.URL("/contracts/" + c.ID) }>{ c.Name }</a>
+									if c.Description != "" {
+										<div class="muted small">{ c.Description }</div>
+									}
+								</td>
+								<td class="mono muted">
+									if c.WorkflowID != "" {
+										{ c.WorkflowID }
+									} else {
+										—
+									}
+								</td>
+								<td class="mono">v{ strconv.Itoa(c.LatestVersion) }</td>
+								<td>
+									if c.LastRunID != "" {
+										<a href={ templ.URL("/contracts/" + c.ID + "/runs/" + c.LastRunID) }>
+											<span class={ "pill " + c.LastRunClass }>{ c.LastRunLabel }</span>
+										</a>
+										if c.HasRegression {
+											<span class="pill pill-bad">regression</span>
+										}
+									} else {
+										<span class="pill pill-off">never run</span>
+									}
+								</td>
+								<td class="mono muted">{ c.UpdatedAt }</td>
+								<td class="right">
+									<a class="btn btn-ghost" href={ templ.URL("/contracts/" + c.ID) }>Open</a>
+									if data.CanWrite {
+										<form method="post" action={ templ.URL("/contracts/" + c.ID + "/delete") } class="inline">
+											<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+											<button class="btn btn-ghost" type="submit">Delete</button>
+										</form>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty">
+					<p>No workflow contracts yet.</p>
+					if data.CanWrite {
+						<p class="muted small">Create one above to start testing workflow outputs against deterministic rules.</p>
+					}
+				</div>
+			}
+		</section>
+	}
+}

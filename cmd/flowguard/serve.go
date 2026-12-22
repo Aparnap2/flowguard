@@ -12,8 +12,18 @@ import (
 
 	"github.com/Aparnap2/flowguard/internal/auth"
 	"github.com/Aparnap2/flowguard/internal/config"
+	"github.com/Aparnap2/flowguard/internal/consistency"
+	"github.com/Aparnap2/flowguard/internal/contract"
+	"github.com/Aparnap2/flowguard/internal/events"
+	"github.com/Aparnap2/flowguard/internal/jobs"
+	"github.com/Aparnap2/flowguard/internal/n8n"
 	"github.com/Aparnap2/flowguard/internal/observability"
+	"github.com/Aparnap2/flowguard/internal/operation"
+	"github.com/Aparnap2/flowguard/internal/reconciliation"
+	"github.com/Aparnap2/flowguard/internal/recovery"
+	"github.com/Aparnap2/flowguard/internal/secret"
 	"github.com/Aparnap2/flowguard/internal/storage"
+	"github.com/Aparnap2/flowguard/internal/verification"
 	"github.com/Aparnap2/flowguard/internal/web"
 )
 
@@ -37,6 +47,8 @@ func runServe(_ []string) error {
 		if err := store.Migrate(ctx); err != nil {
 			return err
 		}
+	} else if err := store.CheckSchemaVersion(ctx); err != nil {
+		return err
 	}
 
 	authService := auth.NewService(store, cfg.Auth.SessionSecret, auth.SessionConfig{
@@ -56,14 +68,97 @@ func runServe(_ []string) error {
 	}
 
 	metrics := observability.NewRegistry(version, commit)
+
+	var credentialBox *secret.Box
+	if len(cfg.Auth.EncryptionKey) > 0 {
+		credentialBox, err = secret.New(cfg.Auth.EncryptionKey)
+		if err != nil {
+			return err
+		}
+	} else {
+		logger.Warn("FLOWGUARD_ENCRYPTION_KEY is not set; n8n instance registration is unavailable")
+	}
+	n8nService, err := n8n.NewService(store, credentialBox, logger)
+	if err != nil {
+		return err
+	}
+	contractService, err := contract.NewService(store, logger)
+	if err != nil {
+		return err
+	}
+	operationService, err := operation.NewService(store, logger)
+	if err != nil {
+		return err
+	}
+	eventService, err := events.NewService(store, logger, events.Config{})
+	if err != nil {
+		return err
+	}
+	verificationService, err := verification.NewService(store, logger, verification.DefaultVerifyTimeout)
+	if err != nil {
+		return err
+	}
+	consistencyService, err := consistency.NewService(store, logger, consistency.Config{})
+	if err != nil {
+		return err
+	}
+
+	// Recovery planning is deterministic and separate from execution. No replay
+	// executors are registered by default, so replay actions fail closed until a
+	// future milestone registers an authorized implementation.
+	recoveryRegistry := recovery.NewRegistry()
+	reconcileRegistry := reconciliation.NewRegistry()
+	if err := reconcileRegistry.Register(reconciliation.NewEvidenceStrategy()); err != nil {
+		return err
+	}
+	reconcileService, err := reconciliation.NewService(store, reconcileRegistry, reconciliation.DefaultConfig(), logger,
+		reconciliation.WithTransitioner(operationService),
+	)
+	if err != nil {
+		return err
+	}
+	recoveryService, err := recovery.NewService(store, recovery.DefaultPolicy(), logger,
+		recovery.WithContractResolver(recovery.NewStoreContractResolver(store)),
+		recovery.WithRegistry(recoveryRegistry),
+		recovery.WithReconciler(reconcileService),
+	)
+	if err != nil {
+		return err
+	}
+
+	jobClient, err := jobs.NewWithReconciler(ctx, store.Pool(), n8nService, reconcileService, logger, jobs.Config{RunOnStart: true})
+	if err != nil {
+		return err
+	}
+	if err := jobClient.Start(ctx); err != nil {
+		return err
+	}
+	defer func() {
+		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := jobClient.Stop(stopCtx); err != nil {
+			logger.Warn("stop background jobs", "error", err)
+		}
+	}()
+
 	server, err := web.NewServer(web.Deps{
-		Config:  cfg,
-		Logger:  logger,
-		Auth:    authService,
-		Store:   store,
-		Metrics: metrics,
-		Version: version,
-		Commit:  commit,
+		Config:         cfg,
+		Logger:         logger,
+		Auth:           authService,
+		Store:          store,
+		Metrics:        metrics,
+		N8N:            n8nService,
+		Contracts:      contractService,
+		Operations:     operationService,
+		Recovery:       recoveryService,
+		Reconciliation: reconcileService,
+		RecoveryQueue:  store,
+		Events:         eventService,
+		Verification:   verificationService,
+		Consistency:    consistencyService,
+		Process:        store,
+		Version:        version,
+		Commit:         commit,
 	})
 	if err != nil {
 		return err

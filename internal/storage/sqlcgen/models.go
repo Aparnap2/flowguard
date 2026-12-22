@@ -23,6 +23,228 @@ type AuditEvent struct {
 	RequestID   string
 }
 
+type BusinessOperation struct {
+	ID             uuid.UUID
+	ContractID     *uuid.UUID
+	OperationType  string
+	BusinessKey    string
+	State          string
+	OutcomeSummary string
+	Version        int32
+	CorrelationID  string
+	OpenedAt       pgtype.Timestamptz
+	ClosedAt       pgtype.Timestamptz
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+}
+
+type CompensationAttempt struct {
+	ID                 int64
+	PlanID             uuid.UUID
+	OperationID        uuid.UUID
+	EffectID           uuid.UUID
+	IdempotencyKey     string
+	Status             string
+	ExternalRef        string
+	VerificationStatus string
+	ErrorMessage       string
+	ExecutedBy         *uuid.UUID
+	ExecutedAt         pgtype.Timestamptz
+}
+
+type CompensationContract struct {
+	ID                 uuid.UUID
+	Provider           string
+	EffectType         string
+	Version            int32
+	ActionName         string
+	Reversible         bool
+	RequiresApproval   bool
+	PreconditionState  []byte
+	PostconditionState []byte
+	CreatedAt          pgtype.Timestamptz
+}
+
+type CompensationPlan struct {
+	ID              uuid.UUID
+	OperationID     uuid.UUID
+	EffectID        uuid.UUID
+	ContractID      uuid.UUID
+	ContractVersion int32
+	IdempotencyKey  string
+	Parameters      []byte
+	ParametersHash  string
+	Status          string
+	Version         int32
+	ProposedBy      *uuid.UUID
+	ApprovedBy      *uuid.UUID
+	ApprovedAt      pgtype.Timestamptz
+	ExpiresAt       pgtype.Timestamptz
+	Reason          string
+	ErrorMessage    string
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+}
+
+type ConsistencyDiscrepancy struct {
+	ID               uuid.UUID
+	OperationID      uuid.UUID
+	EffectID         *uuid.UUID
+	Fingerprint      string
+	Provider         string
+	Category         string
+	Severity         string
+	ExpectedSummary  string
+	ObservedSummary  string
+	EvidenceRefs     []byte
+	ResolutionStatus string
+	FirstDetectedAt  pgtype.Timestamptz
+	LastDetectedAt   pgtype.Timestamptz
+	ResolvedAt       pgtype.Timestamptz
+}
+
+type ConsistencyItem struct {
+	ID             uuid.UUID
+	RunID          uuid.UUID
+	EffectID       uuid.UUID
+	Provider       string
+	EffectType     string
+	Status         string
+	VerificationID *int64
+	Provenance     []byte
+	Reason         string
+	EvaluatedAt    pgtype.Timestamptz
+}
+
+type ConsistencyRun struct {
+	ID               uuid.UUID
+	OperationID      uuid.UUID
+	Status           string
+	EvaluatorVersion string
+	TotalEffects     int32
+	ConfirmedCount   int32
+	DiscrepancyCount int32
+	UnknownCount     int32
+	Summary          string
+	EvaluatedAt      pgtype.Timestamptz
+}
+
+type Contract struct {
+	ID                 uuid.UUID
+	Name               string
+	Description        string
+	WorkflowExternalID string
+	LatestVersion      int32
+	CreatedBy          *uuid.UUID
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}
+
+type ContractRun struct {
+	ID                 uuid.UUID
+	ContractID         uuid.UUID
+	ContractVersionID  uuid.UUID
+	Passed             bool
+	Regression         bool
+	RegressedFromRunID *uuid.UUID
+	InputSample        []byte
+	OutputSample       []byte
+	Summary            string
+	TriggeredBy        *uuid.UUID
+	CreatedAt          pgtype.Timestamptz
+}
+
+type ContractRunResult struct {
+	ID        uuid.UUID
+	RunID     uuid.UUID
+	RuleID    string
+	RuleKind  string
+	Evaluator string
+	Passed    bool
+	Message   string
+	Details   []byte
+	Position  int32
+}
+
+type ContractVersion struct {
+	ID          uuid.UUID
+	ContractID  uuid.UUID
+	Version     int32
+	Rules       []byte
+	ContentHash string
+	CreatedBy   *uuid.UUID
+	CreatedAt   pgtype.Timestamptz
+}
+
+type DriftFinding struct {
+	ID              uuid.UUID
+	Fingerprint     string
+	Kind            string
+	Severity        string
+	ScopeType       string
+	ScopeID         string
+	Summary         string
+	ThresholdValue  string
+	ObservedValue   string
+	Status          string
+	FirstDetectedAt pgtype.Timestamptz
+	LastDetectedAt  pgtype.Timestamptz
+	ResolvedAt      pgtype.Timestamptz
+}
+
+type EventInbox struct {
+	ID                  uuid.UUID
+	Source              string
+	SourceInstanceID    string
+	SourceEventID       string
+	EventType           string
+	WorkflowExternalID  string
+	ExecutionExternalID string
+	SchemaVersion       int32
+	OccurredAt          pgtype.Timestamptz
+	ReceivedAt          pgtype.Timestamptz
+	Payload             []byte
+	Status              string
+	Attempts            int32
+	MaxAttempts         int32
+	NextAttemptAt       pgtype.Timestamptz
+	LockedAt            pgtype.Timestamptz
+	LockedBy            string
+	LastError           string
+	ProcessedAt         pgtype.Timestamptz
+	CreatedAt           pgtype.Timestamptz
+	UpdatedAt           pgtype.Timestamptz
+}
+
+type ExternalEffect struct {
+	ID                 uuid.UUID
+	OperationID        uuid.UUID
+	CheckpointName     string
+	Provider           string
+	EffectType         string
+	IdempotencyKey     string
+	ExternalRef        string
+	ExpectedState      []byte
+	VerificationStatus string
+	LastVerifiedAt     pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}
+
+type ExternalVerification struct {
+	ID            int64
+	EffectID      uuid.UUID
+	OperationID   uuid.UUID
+	Provider      string
+	Status        string
+	ObservedRef   string
+	ObservedState []byte
+	Discrepancy   string
+	Reason        string
+	ErrorMessage  string
+	VerifiedAt    pgtype.Timestamptz
+}
+
 type N8nExecution struct {
 	ID                 uuid.UUID
 	InstanceID         uuid.UUID
@@ -69,6 +291,97 @@ type N8nWorkflow struct {
 	ExternalUpdatedAt pgtype.Timestamptz
 	FirstSeenAt       pgtype.Timestamptz
 	LastSeenAt        pgtype.Timestamptz
+}
+
+type OperationCheckpoint struct {
+	ID           uuid.UUID
+	OperationID  uuid.UUID
+	Name         string
+	Status       string
+	ExternalRef  string
+	ReplaySafety string
+	Evidence     []byte
+	VerifiedAt   pgtype.Timestamptz
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+}
+
+type OperationEvent struct {
+	ID                  uuid.UUID
+	OperationID         uuid.UUID
+	EventInboxID        *uuid.UUID
+	WorkflowExternalID  string
+	ExecutionExternalID string
+	LinkedAt            pgtype.Timestamptz
+}
+
+type OperationTransition struct {
+	ID          int64
+	OperationID uuid.UUID
+	FromState   string
+	ToState     string
+	Reason      string
+	Actor       string
+	OccurredAt  pgtype.Timestamptz
+}
+
+type ReconciliationAttempt struct {
+	ID             uuid.UUID
+	OperationID    uuid.UUID
+	Strategy       string
+	Status         string
+	Outcome        string
+	Expected       []byte
+	Observed       []byte
+	Detail         string
+	Attempt        int32
+	LeaseOwner     string
+	LeaseExpiresAt pgtype.Timestamptz
+	StartedAt      pgtype.Timestamptz
+	CompletedAt    pgtype.Timestamptz
+}
+
+type RecoveryAttempt struct {
+	ID                     uuid.UUID
+	OperationID            uuid.UUID
+	PlanID                 *uuid.UUID
+	RequestKey             string
+	SourceOperationVersion int32
+	PolicyVersion          string
+	Safety                 string
+	Action                 string
+	Status                 string
+	DecisionReason         string
+	EvidenceRefs           []byte
+	ErrorClass             string
+	Initiator              string
+	CorrelationID          string
+	LeaseOwner             string
+	LeaseExpiresAt         pgtype.Timestamptz
+	StartedAt              pgtype.Timestamptz
+	CompletedAt            pgtype.Timestamptz
+}
+
+type RecoveryPlan struct {
+	ID                     uuid.UUID
+	OperationID            uuid.UUID
+	OperationVersion       int32
+	ContractVersionID      *uuid.UUID
+	Safety                 string
+	Action                 string
+	Status                 string
+	DecisionReason         string
+	EvidenceRefs           []byte
+	PolicyVersion          string
+	LastVerifiedCheckpoint string
+	PendingCheckpoints     []byte
+	ContentHash            string
+	Version                int32
+	CreatedAt              pgtype.Timestamptz
+	ExpiresAt              pgtype.Timestamptz
+	ApprovedBy             string
+	ApprovedAt             pgtype.Timestamptz
+	UpdatedAt              pgtype.Timestamptz
 }
 
 type Session struct {

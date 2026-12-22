@@ -1,0 +1,47 @@
+package webui
+
+import "strconv"
+
+templ ConsistencyPage(data ConsistencyData) {
+	@layout(data.BaseData) {
+		<div class="page-head">
+			<div>
+				<h1>Consistency Center</h1>
+				<p class="muted">Open cross-system discrepancies detected by deterministic read-only evaluations (M9). Resolution happens only when fresh verification confirms consistency.</p>
+			</div>
+		</div>
+
+		<section class="card">
+			<div class="card-head">
+				<h2>Open discrepancies</h2>
+				<span class="muted small">{ strconv.Itoa(len(data.Discrepancies)) } open</span>
+			</div>
+			if len(data.Discrepancies) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Severity</th><th>Provider</th><th>Category</th><th>Operation</th><th>Expected</th><th>Observed</th><th>Evidence</th><th>Last seen</th></tr>
+					</thead>
+					<tbody>
+						for _, d := range data.Discrepancies {
+							<tr>
+								<td><span class={ "pill " + d.SeverityClass }>{ d.Severity }</span></td>
+								<td class="mono">{ d.Provider }</td>
+								<td><span class="tag">{ d.Category }</span></td>
+								<td class="mono"><a href={ templ.URL("/operations/" + d.OperationID) }>{ d.OperationID }</a></td>
+								<td class="small">{ d.ExpectedSummary }</td>
+								<td class="small muted">{ d.ObservedSummary }</td>
+								<td class="mono small muted">{ d.EvidenceRefs }</td>
+								<td class="mono muted">{ d.LastDetectedAt }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty">
+					<p>No open discrepancies.</p>
+					<p class="muted small">Consistency evaluations will surface missing records, mismatches, stale evidence, and unconfirmed outcomes here.</p>
+				</div>
+			}
+		</section>
+	}
+}

@@ -27,7 +27,7 @@ working correctly.** Execution success is not business success.
 | DB driver    | `github.com/jackc/pgx/v5` (`pgxpool`)                      |
 | SQL          | `sqlc` (typed queries, no ORM)                             |
 | Migrations   | `goose` (embedded SQL, versioned)                          |
-| Jobs         | River (PostgreSQL-backed; planned for Milestone 2)         |
+| Jobs         | River (PostgreSQL-backed; implemented in Milestone 2 under `internal/jobs`) |
 | Logging      | `log/slog` (JSON in production)                            |
 | Telemetry    | OpenTelemetry (planned for Milestone 4)                    |
 | Evaluator    | Go `internal/evaluator`: deterministic in-process `schema`, `exact`, `regex` and `business_rule` evaluators (JSON Schema via `santhosh-tekuri/jsonschema/v6`); optional LLM-as-judge behind a `Judge` interface, off by default and never required |
@@ -85,7 +85,7 @@ working correctly.** Execution success is not business success.
 
 ### Testing Strategy
 
-See `docs/TEST_STRATEGY.md`. Summary:
+See `docs/test-strategy.md`. Summary:
 
 - Unit tests: no network, no containers, < 60 s; external HTTP mocked at the
   boundary. Includes evaluator rule tests and templ render smoke tests.
@@ -107,7 +107,7 @@ See `docs/TEST_STRATEGY.md`. Summary:
 
 ## Domain Context
 
-Core entities (see `docs/DOMAIN_MODEL.md` and `docs/DATA_MODEL.md`):
+Core entities (see `docs/domain-model.md` and `docs/architecture/data-model.md`):
 
 `Instance` (connected n8n installation) · `Workflow` · `WorkflowVersion` ·
 `Contract` / `ContractVersion` · `Execution` · `BusinessOperation` ·
@@ -161,12 +161,12 @@ Critical distinctions:
 
 ## Sources of Truth
 
-- Product/domain requirements: `docs/PRODUCT.md`, `docs/DOMAIN_MODEL.md`,
-  `docs/RESEARCH.md`.
-- Engineering decisions: `docs/ARCHITECTURE.md`, `docs/ADR/`
-  (UI decision: `docs/ADR/0010-templ.md`, superseding ADR-0006).
-- Operational guarantees: `docs/RECOVERY.md`, `docs/OPERATIONS.md`,
-  `docs/SECURITY.md`, `docs/THREAT_MODEL.md`.
+- Product/domain requirements: `docs/product.md`, `docs/domain-model.md`,
+  `docs/research.md`.
+- Engineering decisions: `docs/architecture/overview.md`, `docs/decisions/`
+  (UI decision: `docs/decisions/0010-templ.md`, superseding ADR-0006).
+- Operational guarantees: `docs/guides/recovery.md`, `docs/operations/runbook.md`,
+  `docs/architecture/security.md`, `docs/architecture/threat-model.md`.
 - Delivery plan: `IMPLEMENTATION_PLAN.md` (no external tracker configured).
 - Capability specs and change proposals: `openspec/specs/`,
   `openspec/changes/`.

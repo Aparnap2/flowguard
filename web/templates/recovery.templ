@@ -1,0 +1,504 @@
+package webui
+
+import "strconv"
+
+templ RecoveryQueuePage(data RecoveryQueueData) {
+	@layout(data.BaseData) {
+		<div class="page-head">
+			<div>
+				<h1>Recovery Center</h1>
+				<p class="muted">Inspect business operations, preview deterministic recovery decisions, approve plans, and review durable recovery history.</p>
+			</div>
+			<div class="page-actions">
+				<span class="pill pill-off">{ strconv.Itoa(len(data.Items)) } shown</span>
+			</div>
+		</div>
+
+		<section class="card">
+			<form method="get" action="/recovery" class="form-grid">
+				<div class="field">
+					<label for="recovery-state-filter">State filter</label>
+					<select id="recovery-state-filter" name="state">
+						for _, opt := range data.StateOptions {
+							if opt.Selected {
+								<option value={ opt.Value } selected>{ opt.Label }</option>
+							} else {
+								<option value={ opt.Value }>{ opt.Label }</option>
+							}
+						}
+					</select>
+				</div>
+				<div class="field field-action">
+					<button class="btn" type="submit">Filter</button>
+				</div>
+			</form>
+			<p class="muted small">The queue is bounded and ordered by most recently updated. Classification uses recorded checkpoints and evidence; external provider state is not queried. Select a specific state to include verified history.</p>
+		</section>
+
+		<section class="card stack">
+			<div class="card-head">
+				<h2>Operations</h2>
+				<span class="muted small">Queue size is bounded to { strconv.Itoa(50) }</span>
+			</div>
+			if len(data.Items) > 0 {
+				<table class="table">
+					<thead>
+						<tr>
+							<th>Operation</th>
+							<th>State</th>
+							<th>Checkpoints</th>
+							<th>Latest plan</th>
+							<th>Latest attempt</th>
+							<th>Latest reconciliation</th>
+							<th>Updated</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, item := range data.Items {
+							<tr>
+								<td>
+									<a href={ templ.URL("/recovery/" + item.OperationID) }>{ item.OperationType }</a>
+									<div class="mono muted small">{ item.BusinessKey }</div>
+								</td>
+								<td>
+									<span class={ "pill " + item.StateClass }>{ item.State }</span>
+									<div class="muted small">v{ strconv.Itoa(item.Version) }</div>
+								</td>
+								<td><span class={ "pill " + item.CheckpointClass }>{ item.CheckpointSummary }</span></td>
+								<td>
+									if item.LatestPlanLabel != "" {
+										<span class={ "pill " + item.LatestPlanClass }>{ item.LatestPlanLabel }</span>
+										<div class="mono muted small">{ item.LatestPlanDetail }</div>
+									} else {
+										<span class="pill pill-off">none</span>
+									}
+								</td>
+								<td>
+									if item.LatestAttemptLabel != "" {
+										<span class={ "pill " + item.LatestAttemptClass }>{ item.LatestAttemptLabel }</span>
+										<div class="mono muted small">{ item.LatestAttemptDetail }</div>
+									} else {
+										<span class="pill pill-off">none</span>
+									}
+								</td>
+								<td>
+									if item.LatestReconciliationLabel != "" {
+										<span class={ "pill " + item.LatestReconciliationClass }>{ item.LatestReconciliationLabel }</span>
+										<div class="mono muted small">{ item.LatestReconciliationDetail }</div>
+									} else {
+										<span class="pill pill-off">none</span>
+									}
+								</td>
+								<td class="mono muted small">{ item.UpdatedAt }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty">
+					if data.SelectedState == "" {
+						<p>No operations need attention.</p>
+						<p class="muted small">Verified operations are hidden by default; choose the verified state filter to inspect history.</p>
+					} else {
+						<p>No operations match this filter.</p>
+					}
+				</div>
+			}
+		</section>
+	}
+}
+
+templ RecoveryDetailPage(data RecoveryDetailData) {
+	@layout(data.BaseData) {
+		<div class="page-head">
+			<div>
+				<h1>Recovery · { data.Operation.OperationType }</h1>
+				<p class="muted mono">{ data.Operation.BusinessKey } · { data.Operation.ID }</p>
+			</div>
+			<div class="page-actions">
+				<span class={ "pill " + data.Operation.StateClass }>{ data.Operation.State }</span>
+				<a class="btn btn-ghost" href="/recovery">Back to Recovery Center</a>
+			</div>
+		</div>
+
+		if data.Preview != nil {
+			<section class="card" id="dry-run-preview">
+				<div class="card-head">
+					<h2>Dry-run preview</h2>
+					<span class={ "pill " + data.Preview.SafetyClass }>{ data.Preview.Safety }</span>
+				</div>
+				<p class="muted small">No recovery plan or audit event was created by this preview.</p>
+				<dl class="facts">
+					<dt>Planned action</dt>
+					<dd><span class={ "pill " + data.Preview.ActionClass }>{ data.Preview.Action }</span></dd>
+					<dt>Reason</dt>
+					<dd>{ data.Preview.Reason }</dd>
+					<dt>Next step and scope</dt>
+					<dd>{ data.Preview.Guidance }</dd>
+					<dt>Last verified checkpoint</dt>
+					<dd>
+						if data.Preview.LastVerifiedCheckpoint != "" {
+							{ data.Preview.LastVerifiedCheckpoint }
+						} else {
+							—
+						}
+					</dd>
+					<dt>Pending / failed checkpoints</dt>
+					<dd>
+						if len(data.Preview.PendingCheckpoints) > 0 {
+							for _, name := range data.Preview.PendingCheckpoints {
+								<span class="tag">{ name }</span>
+							}
+						} else {
+							—
+						}
+					</dd>
+					<dt>Evidence refs</dt>
+					<dd>
+						if len(data.Preview.EvidenceRefs) > 0 {
+							for _, ref := range data.Preview.EvidenceRefs {
+								<span class="tag mono">{ ref }</span>
+							}
+						} else {
+							—
+						}
+					</dd>
+				</dl>
+			</section>
+		}
+
+		<div class="grid">
+			<section class="card">
+				<div class="card-head">
+					<h2>Current classification</h2>
+					if data.Classification.Available {
+						<span class={ "pill " + data.Classification.SafetyClass }>{ data.Classification.Safety }</span>
+					}
+				</div>
+				if data.Classification.Available {
+					<dl class="facts">
+						<dt>Planned action</dt>
+						<dd><span class={ "pill " + data.Classification.ActionClass }>{ data.Classification.Action }</span></dd>
+						<dt>Reason</dt>
+						<dd>{ data.Classification.Reason }</dd>
+						<dt>Next step and scope</dt>
+						<dd>{ data.Classification.Guidance }</dd>
+						<dt>Last verified checkpoint</dt>
+						<dd>
+							if data.Classification.LastVerifiedCheckpoint != "" {
+								{ data.Classification.LastVerifiedCheckpoint }
+							} else {
+								—
+							}
+						</dd>
+						<dt>Pending / failed checkpoints</dt>
+						<dd>
+							if len(data.Classification.PendingCheckpoints) > 0 {
+								for _, name := range data.Classification.PendingCheckpoints {
+									<span class="tag">{ name }</span>
+								}
+							} else {
+								—
+							}
+						</dd>
+						<dt>Evidence refs</dt>
+						<dd>
+							if len(data.Classification.EvidenceRefs) > 0 {
+								for _, ref := range data.Classification.EvidenceRefs {
+									<span class="tag mono">{ ref }</span>
+								}
+							} else {
+								—
+							}
+						</dd>
+					</dl>
+				} else {
+					<div class="banner banner-error">{ data.Classification.Error }</div>
+				}
+			</section>
+
+			<section class="card">
+				<h2>Operation</h2>
+				<dl class="facts">
+					<dt>ID</dt><dd class="mono">{ data.Operation.ID }</dd>
+					<dt>Type</dt><dd>{ data.Operation.OperationType }</dd>
+					<dt>Business key</dt><dd class="mono">{ data.Operation.BusinessKey }</dd>
+					<dt>State</dt><dd><span class={ "pill " + data.Operation.StateClass }>{ data.Operation.State }</span></dd>
+					<dt>Version</dt><dd class="mono">v{ strconv.Itoa(data.Operation.Version) }</dd>
+					<dt>Correlation ID</dt><dd class="mono">{ data.Operation.CorrelationID }</dd>
+					<dt>Outcome summary</dt><dd>{ data.Operation.OutcomeSummary }</dd>
+					<dt>Opened</dt><dd class="mono">{ data.Operation.OpenedAt }</dd>
+					<dt>Closed</dt><dd class="mono">{ data.Operation.ClosedAt }</dd>
+					<dt>Updated</dt><dd class="mono">{ data.Operation.UpdatedAt }</dd>
+				</dl>
+			</section>
+		</div>
+
+		<section class="card" id="recovery-actions">
+			<h2>Actions</h2>
+			<p class="muted small">Recovery actions are deterministic and fail closed. Replay actions require a registered executor and successful postcondition verification; unregistered replay actions never execute side effects.</p>
+			<form method="post" action={ templ.URL("/recovery/" + data.Operation.ID + "/dry-run") } class="inline">
+				<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+				<button class="btn" type="submit">Preview classification</button>
+			</form>
+			if data.CanManage {
+				<form method="post" action={ templ.URL("/recovery/" + data.Operation.ID + "/plans") } class="inline">
+					<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+					<button class="btn btn-primary" type="submit">Create recovery plan</button>
+				</form>
+				if data.Operation.CanReconcile {
+					<form method="post" action={ templ.URL("/recovery/" + data.Operation.ID + "/reconcile") } class="inline">
+						<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+						<button class="btn" type="submit">Run read-only reconciliation</button>
+					</form>
+				} else {
+					<p class="muted small">Read-only reconciliation is available for unknown, partially completed, processing, and verifying operations.</p>
+				}
+			} else {
+				<p class="muted small">Owner or admin role is required to create plans, approve, execute, or reconcile.</p>
+			}
+		</section>
+
+		<section class="card stack" id="verification-scope">
+			<div class="card-head">
+				<h2>Verification scope and limits</h2>
+				<span class="pill pill-off">external state not queried</span>
+			</div>
+			<dl class="facts">
+				<dt>Recorded evidence</dt>
+				<dd>Safety classifications, plans, and reconciliation read checkpoints and evidence stored in FlowGuard. They do not call external providers.</dd>
+				<dt>Local reconciliation</dt>
+				<dd><code>checkpoint-evidence/v1</code> verifies that recorded checkpoints are completed with evidence. A <strong>verified</strong> outcome means local evidence criteria passed; it is not independent proof that an external system completed the business action.</dd>
+				<dt>External ambiguity</dt>
+				<dd>If a provider call timed out or may have committed, verify the provider directly using its idempotency key or transaction lookup before any manual action. FlowGuard does not assume a timeout means failure.</dd>
+				<dt>Execution</dt>
+				<dd>Execution only runs approved, unexpired plans through registered executors, and success requires the configured postcondition verifier. No replay executor is registered by default.</dd>
+				<dt>Not implemented yet</dt>
+				<dd>External state verification adapters, cross-system consistency assessment, drift detection, and compensation are out of scope for this milestone. No success is implied for those capabilities.</dd>
+			</dl>
+		</section>
+
+		<section class="card stack">
+			<div class="card-head">
+				<h2>Checkpoints</h2>
+				<span class="muted small">{ strconv.Itoa(len(data.Checkpoints)) } recorded</span>
+			</div>
+			if len(data.Checkpoints) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Name</th><th>Status</th><th>Replay safety</th><th>External ref</th><th>Evidence</th><th>Verified</th><th>Updated</th></tr>
+					</thead>
+					<tbody>
+						for _, cp := range data.Checkpoints {
+							<tr>
+								<td class="mono">{ cp.Name }</td>
+								<td><span class={ "pill " + cp.StatusClass }>{ cp.Status }</span></td>
+								<td><span class={ "pill " + cp.ReplayClass }>{ cp.ReplaySafety }</span></td>
+								<td class="mono muted small">{ cp.ExternalRef }</td>
+								<td><pre class="code-block small">{ cp.Evidence }</pre></td>
+								<td class="mono muted small">{ cp.VerifiedAt }</td>
+								<td class="mono muted small">{ cp.UpdatedAt }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty"><p>No checkpoints recorded for this operation.</p></div>
+			}
+		</section>
+
+		<section class="card stack">
+			<div class="card-head">
+				<h2>Recovery plans</h2>
+				<span class="muted small">{ strconv.Itoa(len(data.Plans)) } recorded</span>
+			</div>
+			if len(data.Plans) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Plan</th><th>Status</th><th>Decision</th><th>Policy / hash</th><th>Window</th><th>Actions</th></tr>
+					</thead>
+					<tbody>
+						for _, plan := range data.Plans {
+							<tr>
+								<td>
+									<div class="mono">{ shortIDText(plan.ID) } · v{ strconv.Itoa(plan.Version) }</div>
+									<div class="muted small">operation v{ strconv.Itoa(plan.OperationVersion) }</div>
+								</td>
+								<td>
+									<span class={ "pill " + plan.StatusClass }>{ plan.Status }</span>
+									if plan.ApprovedBy != "" {
+										<div class="muted small">approved by { plan.ApprovedBy }</div>
+										<div class="mono muted small">{ plan.ApprovedAt }</div>
+									}
+								</td>
+								<td>
+									<span class={ "pill " + plan.SafetyClass }>{ plan.Safety }</span>
+									<span class={ "pill " + plan.ActionClass }>{ plan.Action }</span>
+									<div class="small">{ plan.DecisionReason }</div>
+									<div class="muted small">Last verified: { plan.LastVerifiedCheckpoint }</div>
+									<div class="muted small">Pending: { plan.PendingCheckpoints }</div>
+									<div class="muted small">Evidence refs: { plan.EvidenceRefs }</div>
+								</td>
+								<td class="mono small">
+									{ plan.PolicyVersion }
+									<div class="muted">{ plan.ContentHash }</div>
+								</td>
+								<td class="mono muted small">
+									<div>Created { plan.CreatedAt }</div>
+									<div>Expires { plan.ExpiresAt }</div>
+								</td>
+								<td>
+									if data.CanManage && plan.CanApprove {
+										<form method="post" action={ templ.URL("/recovery/" + data.Operation.ID + "/plans/" + plan.ID + "/approve") }>
+											<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+											<input type="hidden" name="expected_version" value={ strconv.Itoa(plan.Version) }/>
+											<button class="btn btn-primary" type="submit">Approve plan</button>
+										</form>
+									}
+									if data.CanManage && plan.CanExecute {
+										<form method="post" action={ templ.URL("/recovery/" + data.Operation.ID + "/plans/" + plan.ID + "/execute") } class="stack">
+											<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+											<div class="field">
+												<label for={ "request-key-" + plan.ID }>
+													Idempotency key
+													if plan.ExecuteRequiresKey {
+														<span> (required for conditional plans)</span>
+													} else {
+														<span class="muted"> (optional)</span>
+													}
+												</label>
+												if plan.ExecuteRequiresKey {
+													<input id={ "request-key-" + plan.ID } name="request_key" type="text" required maxlength="200" autocomplete="off"/>
+												} else {
+													<input id={ "request-key-" + plan.ID } name="request_key" type="text" maxlength="200" autocomplete="off"/>
+												}
+											</div>
+											<button class="btn" type="submit">Execute plan</button>
+										</form>
+									}
+									if !data.CanManage || (!plan.CanApprove && !plan.CanExecute) {
+										<span class="muted small">No actions available in this plan state.</span>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty"><p>No recovery plans have been created for this operation.</p></div>
+			}
+		</section>
+
+		<section class="card stack">
+			<div class="card-head">
+				<h2>Recovery attempts</h2>
+				<span class="muted small">{ strconv.Itoa(len(data.Attempts)) } recorded</span>
+			</div>
+			if len(data.Attempts) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Attempt</th><th>Action</th><th>Status</th><th>Initiator / key</th><th>Decision / evidence</th><th>Started</th><th>Completed</th></tr>
+					</thead>
+					<tbody>
+						for _, attempt := range data.Attempts {
+							<tr>
+								<td class="mono small">
+									<div>{ shortIDText(attempt.ID) }</div>
+									<div class="muted">plan { attempt.PlanID }</div>
+									<div class="muted">op v{ strconv.Itoa(attempt.SourceOperationVersion) } · { attempt.PolicyVersion }</div>
+								</td>
+								<td>
+									<span class={ "pill " + attempt.SafetyClass }>{ attempt.Safety }</span>
+									<span class={ "pill " + attempt.ActionClass }>{ attempt.Action }</span>
+								</td>
+								<td>
+									<span class={ "pill " + attempt.StatusClass }>{ attempt.Status }</span>
+									if attempt.ErrorClass != "—" {
+										<div class="mono muted small">{ attempt.ErrorClass }</div>
+									}
+								</td>
+								<td class="small">
+									<div>{ attempt.Initiator }</div>
+									<div class="mono muted">key: { attempt.RequestKey }</div>
+									<div class="mono muted">req: { attempt.CorrelationID }</div>
+								</td>
+								<td class="small">
+									<div>{ attempt.DecisionReason }</div>
+									<div class="muted">Evidence refs: { attempt.EvidenceRefs }</div>
+								</td>
+								<td class="mono muted small">{ attempt.StartedAt }</td>
+								<td class="mono muted small">{ attempt.CompletedAt }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty"><p>No recovery attempts recorded for this operation.</p></div>
+			}
+		</section>
+
+		<section class="card stack">
+			<div class="card-head">
+				<h2>Reconciliation history</h2>
+				<span class="muted small">{ strconv.Itoa(len(data.Reconciliations)) } recorded</span>
+			</div>
+			<p class="muted small">Outcomes are produced by the selected read-only strategy. The built-in <code>checkpoint-evidence/v1</code> strategy checks local checkpoint evidence only and does not query external providers.</p>
+			if len(data.Reconciliations) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Attempt</th><th>Strategy</th><th>Status</th><th>Outcome</th><th>Detail</th><th>Evidence</th><th>Started</th><th>Completed</th></tr>
+					</thead>
+					<tbody>
+						for _, rec := range data.Reconciliations {
+							<tr>
+								<td class="mono small">
+									<div>{ shortIDText(rec.ID) }</div>
+									<div class="muted">attempt { strconv.Itoa(rec.Attempt) }</div>
+								</td>
+								<td class="mono small">{ rec.Strategy }</td>
+								<td><span class={ "pill " + rec.StatusClass }>{ rec.Status }</span></td>
+								<td><span class={ "pill " + rec.OutcomeClass }>{ rec.Outcome }</span></td>
+								<td class="small">{ rec.Detail }</td>
+								<td>
+									<pre class="code-block small">expected: { rec.Expected }
+observed: { rec.Observed }</pre>
+								</td>
+								<td class="mono muted small">{ rec.StartedAt }</td>
+								<td class="mono muted small">{ rec.CompletedAt }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty"><p>No reconciliation attempts recorded for this operation.</p></div>
+			}
+		</section>
+
+		<section class="card stack">
+			<div class="card-head">
+				<h2>State transitions</h2>
+				<span class="muted small">{ strconv.Itoa(len(data.Transitions)) } recorded</span>
+			</div>
+			if len(data.Transitions) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>When</th><th>From</th><th>To</th><th>Reason</th><th>Actor</th></tr>
+					</thead>
+					<tbody>
+						for _, tr := range data.Transitions {
+							<tr>
+								<td class="mono muted small">{ tr.OccurredAt }</td>
+								<td class="mono">{ tr.FromState }</td>
+								<td><span class="pill pill-off">{ tr.ToState }</span></td>
+								<td class="small">{ tr.Reason }</td>
+								<td class="small">{ tr.Actor }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty"><p>No state transitions recorded for this operation.</p></div>
+			}
+		</section>
+	}
+}

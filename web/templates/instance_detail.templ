@@ -1,0 +1,108 @@
+package webui
+
+templ InstanceDetailPage(data InstanceDetailData) {
+	@layout(data.BaseData) {
+		<div class="page-head">
+			<div>
+				<h1>{ data.Instance.Name }</h1>
+				<p class="muted mono">{ data.Instance.BaseURL }</p>
+			</div>
+			<div class="page-actions">
+				<form method="post" action={ templ.URL("/instances/" + data.Instance.ID + "/test") } class="inline">
+					<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+					<button class="btn btn-ghost" type="submit">Test connection</button>
+				</form>
+				if data.CanManage {
+					<form method="post" action={ templ.URL("/instances/" + data.Instance.ID + "/sync") } class="inline">
+						<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+						<button class="btn btn-primary" type="submit">Sync now</button>
+					</form>
+				}
+			</div>
+		</div>
+
+		<div class="grid">
+			<section class="card">
+				<h2>Connection</h2>
+				<dl class="facts">
+					<dt>Status</dt><dd><span class={ "pill " + data.Instance.StatusClass }>{ data.Instance.StatusLabel }</span></dd>
+					<dt>Last checked</dt><dd class="mono">{ data.Instance.LastChecked }</dd>
+					<dt>Last sync</dt><dd class="mono">{ data.Instance.LastSynced }</dd>
+				</dl>
+				if data.Instance.LastError != "" {
+					<div class="banner banner-error">{ data.Instance.LastError }</div>
+				}
+			</section>
+
+			<section class="card">
+				<h2>Discovered</h2>
+				<dl class="facts">
+					<dt>Workflows</dt><dd>{ len(data.Workflows) }</dd>
+					<dt>Executions</dt><dd>{ len(data.Executions) }</dd>
+				</dl>
+			</section>
+		</div>
+
+		<section class="card">
+			<h2>Workflow inventory</h2>
+			if len(data.Workflows) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>ID</th><th>Name</th><th>Active</th><th>Present</th><th>Version</th><th>Updated</th></tr>
+					</thead>
+					<tbody>
+						for _, wf := range data.Workflows {
+							<tr>
+								<td class="mono muted">{ wf.ExternalID }</td>
+								<td>{ wf.Name }</td>
+								<td>
+									if wf.Active {
+										<span class="pill pill-ok">active</span>
+									} else {
+										<span class="pill pill-off">inactive</span>
+									}
+								</td>
+								<td>
+									if wf.Present {
+										<span class="pill pill-ok">present</span>
+									} else {
+										<span class="pill pill-off">missing</span>
+									}
+								</td>
+								<td class="mono muted">{ wf.Version }</td>
+								<td class="mono muted">{ wf.Updated }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<p class="muted">No workflows discovered yet. Run a sync.</p>
+			}
+		</section>
+
+		<section class="card">
+			<h2>Recent executions</h2>
+			if len(data.Executions) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>ID</th><th>Workflow</th><th>Status</th><th>Mode</th><th>Started</th><th>Stopped</th></tr>
+					</thead>
+					<tbody>
+						for _, ex := range data.Executions {
+							<tr>
+								<td class="mono">{ ex.ID }</td>
+								<td class="mono muted">{ ex.WorkflowID }</td>
+								<td><span class={ "pill " + ex.StatusClass }>{ ex.Status }</span></td>
+								<td>{ ex.Mode }</td>
+								<td class="mono muted">{ ex.Started }</td>
+								<td class="mono muted">{ ex.Stopped }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<p class="muted">No executions stored yet.</p>
+			}
+		</section>
+	}
+}

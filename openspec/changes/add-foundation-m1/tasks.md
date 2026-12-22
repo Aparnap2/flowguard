@@ -50,5 +50,5 @@
 - [x] 7.1 Unit suite green, `-race` clean
 - [x] 7.2 PostgreSQL integration suite green
 - [x] 7.3 Compose smoke test (build, start, `/readyz`, login)
-- [x] 7.4 CI workflow runs gofmt, vet, golangci-lint, sqlc drift, build, unit (race), PostgreSQL integration (race) and govulncheck
-- [ ] 7.5 CI verifies generated `*_templ.go` files match `.templ` sources (templ generation drift check) — pending
+- [x] 7.4 CI workflow runs gofmt, vet, golangci-lint, codegen drift (templ + sqlc), build, unit (race), PostgreSQL integration (race) and govulncheck
+- [x] 7.5 CI verifies generated `*_templ.go` files match `.templ` sources (templ generation drift check) — added to the `codegen` job in `.github/workflows/ci.yml`
