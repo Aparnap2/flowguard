@@ -42,24 +42,39 @@ Sign in with the bootstrap owner from `.env`
 open **n8n**, add your instance URL and an n8n API key, press **Test
 connection**, then **Sync now**.
 
-## Screenshots (captured from the running app)
+## Screenshots & E2E recording (captured from the running app)
 
-Real screenshots only — never mockups presented as product. See
-[`docs/screenshots/`](docs/screenshots/) for capture rules.
+Real screenshots and Playwright screen recording only — never mockups presented
+as product. See [`docs/screenshots/`](docs/screenshots/) for capture rules.
 
-### Dashboard
+- **E2E walkthrough video:** [`docs/demo/flowguard-e2e-walkthrough.webm`](docs/demo/flowguard-e2e-walkthrough.webm) (1.8 MB, recorded via Playwright against live FlowGuard + PostgreSQL 17 + n8n 3.4.3).
+
+### Overview Dashboard (`/`)
 ![FlowGuard Dashboard](docs/screenshots/dashboard.png)
 
-### n8n Instances
+### n8n Instances (`/instances`)
 ![FlowGuard n8n Instances](docs/screenshots/instances.png)
 
-### Instance Detail (Workflows + Executions)
+### Instance Detail — Workflows + Executions (`/instances/{id}`)
 ![FlowGuard Instance Detail](docs/screenshots/instance-detail.png)
 
-> Screenshots for the newly added **Contracts & Test Lab (`/contracts`)**,
-> **Event Inbox (`/events`)**, **Business Operations (`/operations`)**,
-> **Consistency Center (`/consistency`)**, and **Recovery Center (`/recovery`)**
-> pages have not been re-captured from the running container yet.
+### Event Inbox (`/events`)
+![FlowGuard Event Inbox](docs/screenshots/events.png)
+
+### Business Operations Explorer (`/operations`)
+![FlowGuard Business Operations](docs/screenshots/operations.png)
+
+### Consistency Center (`/consistency`)
+![FlowGuard Consistency Center](docs/screenshots/consistency.png)
+
+### Workflow Contracts & Test Lab (`/contracts`)
+![FlowGuard Contracts and Test Lab](docs/screenshots/contracts.png)
+
+### Recovery Center (`/recovery`)
+![FlowGuard Recovery Center](docs/screenshots/recovery.png)
+
+### Connected self-hosted n8n instance (`:5678`)
+![Connected n8n Instance](docs/screenshots/n8n-instance.png)
 
 ## Architecture
 
@@ -130,7 +145,6 @@ flowchart LR
 - n8n fixtures A/B/C in `testdata/n8n/`.
 
 ### Remaining follow-ups
-- Fresh screenshots for `/contracts`, `/events`, `/operations`, `/consistency`, `/recovery` + demo recording.
 - Live multi-process crash/restart chaos drills and backup/restore drill evidence.
 
 ## Local development
