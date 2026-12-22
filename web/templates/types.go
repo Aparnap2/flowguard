@@ -191,56 +191,55 @@ type OperationTransitionRow struct {
 	WidthPct      int
 }
 
-// ProcessExplorerData backs the Processity-inspired interactive SVG process map.
+// ProcessExplorerData backs the linear-band Process Explorer page.
 type ProcessExplorerData struct {
 	BaseData
 	OperationType   string
+	Mode            string // "frequency" or "latency"
 	AvailableTypes  []string
-	TotalNodes      int
-	TotalEdges      int
 	TotalOps        int64
-	Nodes           []ProcessNodeView
-	Edges           []ProcessEdgeView
+	VerifiedOps     int64
+	VerifiedYield   string
+	AvgCycleLabel   string
+	ReworkHits      int64
+	TotalEdges      int
+	BottleneckLabel string
+	BottleneckTime  string
+	BottleneckHref  string
+	StageBands      []ProcessStageBand
 	TransitionTable []ProcessEdgeRow
+	Deviations      []ProcessEdgeRow
+	ReworkRows      []ProcessEdgeRow
 }
 
-// ProcessNodeView holds deterministic SVG coordinates and counts for one stage.
-type ProcessNodeView struct {
+// ProcessStageBand renders one horizontal linear lifecycle band.
+type ProcessStageBand struct {
 	State          string
-	Label          string
-	X              int
-	Y              int
-	Width          int
-	Height         int
+	StateClass     string
+	BarClass       string
+	WidthClass     string
 	OperationCount int64
 	EntryCount     int64
-	StrokeColor    string
-	FillColor      string
-	TextColor      string
+	ReworkCount    int64
+	SharePct       string
 	Href           string
 }
 
-// ProcessEdgeView holds deterministic SVG path geometry for one transition edge.
-type ProcessEdgeView struct {
-	FromState       string
-	ToState         string
-	PathD           string
-	LabelX          int
-	LabelY          int
-	StrokeColor     string
-	StrokeWidth     int
-	TransitionCount int64
-	OperationCount  int64
-	Href            string
-}
-
-// ProcessEdgeRow backs the clickable transition breakdown table.
+// ProcessEdgeRow backs the clickable linear-band transition table and inspector.
 type ProcessEdgeRow struct {
 	FromState       string
 	ToState         string
 	StateClass      string
+	BarClass        string
+	WidthClass      string
 	TransitionCount int64
 	OperationCount  int64
+	AvgDuration     string
+	P95Duration     string
+	MaxDuration     string
+	IsRework        bool
+	IsException     bool
+	SharePct        string
 	Href            string
 }
 

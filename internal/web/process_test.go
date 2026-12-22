@@ -80,36 +80,39 @@ func TestProcessExplorerEmptyDataset(t *testing.T) {
 	if !strings.Contains(body, "No persisted operation transitions yet.") {
 		t.Fatalf("expected empty state message in body")
 	}
-	if !strings.Contains(body, "0 stages") || !strings.Contains(body, "0 paths") {
-		t.Fatalf("expected 0 stages and 0 paths counts")
+	if !strings.Contains(body, "0 ops") || !strings.Contains(body, "0 paths") {
+		t.Fatalf("expected 0 ops and 0 paths counts")
 	}
 }
 
-func TestProcessExplorerGraphSkipColumnRoutingAndFilter(t *testing.T) {
+func TestProcessExplorerLinearBandsLatencyAndRework(t *testing.T) {
 	proc := &fakeProcessGraphStore{
 		graph: domain.ProcessGraph{
 			OperationType:  "retail.fulfillment",
-			AvailableTypes: []string{"invoice.process", "retail.fulfillment"},
+			AvailableTypes: []string{"invoice.billing", "retail.fulfillment"},
+			TotalOps:       10,
+			VerifiedOps:    7,
+			AvgCycleMs:     95_000,
 			Nodes: []domain.ProcessNode{
-				{State: "received", OperationCount: 3, EntryCount: 3},
-				{State: "processing", OperationCount: 3, EntryCount: 4},
-				{State: "verifying", OperationCount: 2, EntryCount: 2},
-				{State: "verified", OperationCount: 1, EntryCount: 1},
-				{State: "unknown", OperationCount: 1, EntryCount: 1},
-				{State: "custom_mystery_state", OperationCount: 1, EntryCount: 1},
+				{State: "received", OperationCount: 10, EntryCount: 10},
+				{State: "processing", OperationCount: 10, EntryCount: 13},
+				{State: "verifying", OperationCount: 9, EntryCount: 9},
+				{State: "verified", OperationCount: 7, EntryCount: 7},
+				{State: "unknown", OperationCount: 2, EntryCount: 2},
+				{State: "custom_state", OperationCount: 1, EntryCount: 1},
 			},
 			Edges: []domain.ProcessEdge{
-				{FromState: "start", ToState: "received", TransitionCount: 3, OperationCount: 3},
-				{FromState: "received", ToState: "processing", TransitionCount: 4, OperationCount: 3},
-				{FromState: "processing", ToState: "verifying", TransitionCount: 2, OperationCount: 2},
-				{FromState: "verifying", ToState: "verified", TransitionCount: 1, OperationCount: 1},
-				{FromState: "processing", ToState: "unknown", TransitionCount: 1, OperationCount: 1},
-				{FromState: "nonexistent", ToState: "unknown", TransitionCount: 1, OperationCount: 1},
+				{FromState: "start", ToState: "received", TransitionCount: 10, OperationCount: 10},
+				{FromState: "received", ToState: "processing", TransitionCount: 10, OperationCount: 10, AvgDurationMs: 5_200, P95DurationMs: 9_000, MaxDurationMs: 12_000},
+				{FromState: "processing", ToState: "verifying", TransitionCount: 9, OperationCount: 9, AvgDurationMs: 38_000, P95DurationMs: 55_000, MaxDurationMs: 60_000},
+				{FromState: "processing", ToState: "validating", TransitionCount: 3, OperationCount: 3, AvgDurationMs: 41_000, P95DurationMs: 48_000, MaxDurationMs: 50_000},
+				{FromState: "unknown", ToState: "verifying", TransitionCount: 1, OperationCount: 1, AvgDurationMs: 134_000, P95DurationMs: 134_000, MaxDurationMs: 134_000},
+				{FromState: "processing", ToState: "unknown", TransitionCount: 2, OperationCount: 2, AvgDurationMs: 60_000, P95DurationMs: 62_000, MaxDurationMs: 62_000},
 			},
 		},
 	}
 	_, b := newProcessTestServer(t, proc)
-	resp, body := b.get("/process?type=retail.fulfillment", nil)
+	resp, body := b.get("/process?type=retail.fulfillment&mode=latency", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200, got %d", resp.StatusCode)
 	}
@@ -117,16 +120,22 @@ func TestProcessExplorerGraphSkipColumnRoutingAndFilter(t *testing.T) {
 		t.Fatalf("expected type filter forwarded, got %q", proc.lastType)
 	}
 	for _, want := range []string{
-		"6 stages",
-		"6 paths",
-		"3 ops · 4 hits",
-		"custom_mystery_state",
+		"10 ops",
+		"70.0%",
+		"1m 35s",
+		"2m 14s", // bottleneck edge: unknown -> verifying
+		"Transition latency bands (sorted by avg)",
+		"+3 retry",
+		"pb-bar-rework",
+		"custom_state",
 		"/operations?state=unknown",
-		"M 542 217 C",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered Process Explorer HTML", want)
 		}
+	}
+	if strings.Contains(body, "<svg") && strings.Contains(body, "process-svg") {
+		t.Fatalf("unexpected legacy flowchart SVG in linear-band Process Explorer")
 	}
 }
 

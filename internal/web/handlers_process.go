@@ -3,32 +3,24 @@ package web
 import (
 	"fmt"
 	"net/http"
+	"sort"
 
 	"github.com/Aparnap2/flowguard/internal/domain"
 	webui "github.com/Aparnap2/flowguard/web/templates"
 )
 
-type nodeCoords struct {
-	x, y int
+var stageOrder = map[string]int{
+	"received":            1,
+	"validating":          2,
+	"processing":          3,
+	"verifying":           4,
+	"verified":            5,
+	"partially_completed": 6,
+	"unknown":             7,
+	"failed":              8,
+	"rejected":            9,
+	"cancelled":           10,
 }
-
-// Deterministic horizontal layout across FlowGuard's real lifecycle columns.
-var processLayout = map[string]nodeCoords{
-	"received":            {x: 30, y: 155},
-	"validating":          {x: 245, y: 155},
-	"processing":          {x: 460, y: 155},
-	"verifying":           {x: 675, y: 155},
-	"verified":            {x: 910, y: 35},
-	"partially_completed": {x: 910, y: 120},
-	"unknown":             {x: 910, y: 205},
-	"failed":              {x: 910, y: 290},
-	"rejected":            {x: 460, y: 290},
-}
-
-const (
-	processNodeW = 165
-	processNodeH = 62
-)
 
 func (s *Server) processExplorerPage(w http.ResponseWriter, r *http.Request) {
 	if s.process == nil {
@@ -36,6 +28,11 @@ func (s *Server) processExplorerPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	opType := r.URL.Query().Get("type")
+	mode := r.URL.Query().Get("mode")
+	if mode != "latency" {
+		mode = "frequency"
+	}
+
 	graph, err := s.process.GetProcessGraph(r.Context(), opType)
 	if err != nil {
 		s.log.ErrorContext(r.Context(), "load process graph", "error", err)
@@ -43,129 +40,238 @@ func (s *Server) processExplorerPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	nodes := make([]webui.ProcessNodeView, 0, len(graph.Nodes))
-	pos := make(map[string]nodeCoords, len(graph.Nodes))
-	var totalOps int64
-	for idx, n := range graph.Nodes {
-		c, ok := processLayout[n.State]
-		if !ok {
-			c = nodeCoords{x: 40 + (idx%4)*250, y: 300}
-		}
-		pos[n.State] = c
-		stroke, fill, text := nodeColors(n.State)
-		nodes = append(nodes, webui.ProcessNodeView{
-			State:          n.State,
-			Label:          n.State,
-			X:              c.x,
-			Y:              c.y,
-			Width:          processNodeW,
-			Height:         processNodeH,
-			OperationCount: n.OperationCount,
-			EntryCount:     n.EntryCount,
-			StrokeColor:    stroke,
-			FillColor:      fill,
-			TextColor:      text,
-			Href:           "/operations?state=" + n.State,
-		})
-		if n.OperationCount > totalOps {
-			totalOps = n.OperationCount
+	totalOps := graph.TotalOps
+	if totalOps == 0 {
+		for _, n := range graph.Nodes {
+			if n.OperationCount > totalOps {
+				totalOps = n.OperationCount
+			}
 		}
 	}
 
+	// Build canonical lifecycle stage bands.
+	nodes := append([]domain.ProcessNode(nil), graph.Nodes...)
+	sort.Slice(nodes, func(i, j int) bool {
+		oi, oki := stageOrder[nodes[i].State]
+		oj, okj := stageOrder[nodes[j].State]
+		if !oki {
+			oi = 99
+		}
+		if !okj {
+			oj = 99
+		}
+		if oi != oj {
+			return oi < oj
+		}
+		return nodes[i].State < nodes[j].State
+	})
+
+	stageBands := make([]webui.ProcessStageBand, 0, len(nodes))
+	for _, n := range nodes {
+		pct := 0.0
+		if totalOps > 0 {
+			pct = float64(n.OperationCount) * 100.0 / float64(totalOps)
+		}
+		rework := n.EntryCount - n.OperationCount
+		if rework < 0 {
+			rework = 0
+		}
+		stageBands = append(stageBands, webui.ProcessStageBand{
+			State:          n.State,
+			StateClass:     opStateClass(domain.OperationState(n.State)),
+			BarClass:       stageBarClass(n.State),
+			WidthClass:     bucketWidthClass(pct),
+			OperationCount: n.OperationCount,
+			EntryCount:     n.EntryCount,
+			ReworkCount:    rework,
+			SharePct:       fmt.Sprintf("%.0f%%", pct),
+			Href:           "/operations?state=" + n.State,
+		})
+	}
+
+	// Build transition bands with real measured latency & rework classification.
 	var maxTrans int64 = 1
+	var maxAvgMs int64 = 1
+	var reworkHits int64
+	var bottleneck domain.ProcessEdge
 	for _, e := range graph.Edges {
 		if e.TransitionCount > maxTrans {
 			maxTrans = e.TransitionCount
 		}
+		if e.FromState != "start" && e.AvgDurationMs > maxAvgMs {
+			maxAvgMs = e.AvgDurationMs
+			bottleneck = e
+		}
+		if isReworkEdge(e.FromState, e.ToState) {
+			reworkHits += e.TransitionCount
+		}
 	}
 
-	edges := make([]webui.ProcessEdgeView, 0, len(graph.Edges))
-	table := make([]webui.ProcessEdgeRow, 0, len(graph.Edges))
-	for _, e := range graph.Edges {
-		href := "/operations?state=" + e.ToState
-		table = append(table, webui.ProcessEdgeRow{
+	// Sort table rows according to active mode.
+	edges := append([]domain.ProcessEdge(nil), graph.Edges...)
+	if mode == "latency" {
+		sort.Slice(edges, func(i, j int) bool {
+			if edges[i].AvgDurationMs != edges[j].AvgDurationMs {
+				return edges[i].AvgDurationMs > edges[j].AvgDurationMs
+			}
+			return edges[i].TransitionCount > edges[j].TransitionCount
+		})
+	} else {
+		sort.Slice(edges, func(i, j int) bool {
+			if edges[i].TransitionCount != edges[j].TransitionCount {
+				return edges[i].TransitionCount > edges[j].TransitionCount
+			}
+			return edges[i].FromState < edges[j].FromState
+		})
+	}
+
+	table := make([]webui.ProcessEdgeRow, 0, len(edges))
+	deviations := make([]webui.ProcessEdgeRow, 0, 6)
+	reworkRows := make([]webui.ProcessEdgeRow, 0, 6)
+
+	for _, e := range edges {
+		rework := isReworkEdge(e.FromState, e.ToState)
+		exc := isExceptionState(e.ToState)
+		barPct := float64(e.TransitionCount) * 100.0 / float64(maxTrans)
+		if mode == "latency" {
+			barPct = float64(e.AvgDurationMs) * 100.0 / float64(maxAvgMs)
+		}
+		barCls := stageBarClass(e.ToState)
+		switch {
+		case rework:
+			barCls = "pb-bar-rework"
+		case mode == "latency" && e.AvgDurationMs >= 60_000:
+			barCls = "pb-bar-bad"
+		case mode == "latency" && e.AvgDurationMs >= 20_000:
+			barCls = "pb-bar-warn"
+		}
+
+		share := 0.0
+		if totalOps > 0 {
+			share = float64(e.OperationCount) * 100.0 / float64(totalOps)
+		}
+
+		row := webui.ProcessEdgeRow{
 			FromState:       e.FromState,
 			ToState:         e.ToState,
 			StateClass:      opStateClass(domain.OperationState(e.ToState)),
+			BarClass:        barCls,
+			WidthClass:      bucketWidthClass(barPct),
 			TransitionCount: e.TransitionCount,
 			OperationCount:  e.OperationCount,
-			Href:            href,
-		})
-		if e.FromState == "start" {
-			continue
+			AvgDuration:     formatDurationMs(e.AvgDurationMs),
+			P95Duration:     formatDurationMs(e.P95DurationMs),
+			MaxDuration:     formatDurationMs(e.MaxDurationMs),
+			IsRework:        rework,
+			IsException:     exc,
+			SharePct:        fmt.Sprintf("%.0f%%", share),
+			Href:            "/operations?state=" + e.ToState,
 		}
-		src, okS := pos[e.FromState]
-		dst, okD := pos[e.ToState]
-		if !okS || !okD {
-			continue
+		table = append(table, row)
+		if exc && len(deviations) < 6 {
+			deviations = append(deviations, row)
 		}
-		x1 := src.x + processNodeW
-		y1 := src.y + processNodeH/2
-		x2 := dst.x
-		y2 := dst.y + processNodeH/2
-		var pathD string
-		var lx, ly int
-		if dst.x-x1 > 100 {
-			// Skip-column edge: arc cleanly beneath intermediate stage nodes.
-			x1 = src.x + processNodeW/2
-			y1 = src.y + processNodeH
-			arcY := src.y + processNodeH + 74
-			if dst.y+processNodeH+24 > arcY {
-				arcY = dst.y + processNodeH + 24
-			}
-			cx1 := x1 + (x2-x1)/3
-			cx2 := x2 - (x2-x1)/5
-			pathD = fmt.Sprintf("M %d %d C %d %d, %d %d, %d %d", x1, y1, cx1, arcY, cx2, arcY, x2, y2)
-			lx = (x1 + x2) / 2
-			ly = arcY - 12
-		} else {
-			cx := (x1 + x2) / 2
-			pathD = fmt.Sprintf("M %d %d C %d %d, %d %d, %d %d", x1, y1, cx, y1, cx, y2, x2, y2)
-			lx = cx
-			ly = (y1 + y2) / 2
+		if rework && len(reworkRows) < 6 {
+			reworkRows = append(reworkRows, row)
 		}
-		strokeW := 2
-		if e.TransitionCount > 0 {
-			strokeW = 2 + int((e.TransitionCount*3)/maxTrans)
-		}
-		stroke, _, _ := nodeColors(e.ToState)
-		edges = append(edges, webui.ProcessEdgeView{
-			FromState:       e.FromState,
-			ToState:         e.ToState,
-			PathD:           pathD,
-			LabelX:          lx,
-			LabelY:          ly,
-			StrokeColor:     stroke,
-			StrokeWidth:     strokeW,
-			TransitionCount: e.TransitionCount,
-			OperationCount:  e.OperationCount,
-			Href:            href,
-		})
+	}
+
+	yield := "—"
+	if totalOps > 0 {
+		yield = fmt.Sprintf("%.1f%%", float64(graph.VerifiedOps)*100.0/float64(totalOps))
+	}
+	bLabel := "—"
+	bTime := "—"
+	bHref := "/operations"
+	if bottleneck.ToState != "" && bottleneck.AvgDurationMs > 0 {
+		bLabel = bottleneck.FromState + " → " + bottleneck.ToState
+		bTime = formatDurationMs(bottleneck.AvgDurationMs)
+		bHref = "/operations?state=" + bottleneck.ToState
 	}
 
 	data := webui.ProcessExplorerData{
 		BaseData:        s.baseData(w, r, "Process Explorer", "process"),
 		OperationType:   graph.OperationType,
+		Mode:            mode,
 		AvailableTypes:  graph.AvailableTypes,
-		TotalNodes:      len(nodes),
-		TotalEdges:      len(table),
 		TotalOps:        totalOps,
-		Nodes:           nodes,
-		Edges:           edges,
+		VerifiedOps:     graph.VerifiedOps,
+		VerifiedYield:   yield,
+		AvgCycleLabel:   formatDurationMs(graph.AvgCycleMs),
+		ReworkHits:      reworkHits,
+		TotalEdges:      len(table),
+		BottleneckLabel: bLabel,
+		BottleneckTime:  bTime,
+		BottleneckHref:  bHref,
+		StageBands:      stageBands,
 		TransitionTable: table,
+		Deviations:      deviations,
+		ReworkRows:      reworkRows,
 	}
 	s.renderPage(w, r, http.StatusOK, webui.ProcessExplorerPage(data))
 }
 
-func nodeColors(state string) (stroke, fill, text string) {
+func isReworkEdge(from, to string) bool {
+	if from == "" || from == "start" {
+		return false
+	}
+	if from == "unknown" || from == "partially_completed" {
+		return to == "verifying" || to == "processing"
+	}
+	fo, fOK := stageOrder[from]
+	toO, tOK := stageOrder[to]
+	return fOK && tOK && toO <= fo
+}
+
+func isExceptionState(state string) bool {
+	switch domain.OperationState(state) {
+	case domain.OperationStateFailed, domain.OperationStateRejected,
+		domain.OperationStateUnknown, domain.OperationStatePartiallyCompleted:
+		return true
+	default:
+		return false
+	}
+}
+
+func stageBarClass(state string) string {
 	switch domain.OperationState(state) {
 	case domain.OperationStateVerified:
-		return "#34d399", "#0b1f1a", "#a7f3d0"
+		return "pb-bar-ok"
 	case domain.OperationStateUnknown, domain.OperationStatePartiallyCompleted, domain.OperationStateVerifying:
-		return "#fbbf24", "#1f190d", "#fde68a"
+		return "pb-bar-warn"
 	case domain.OperationStateFailed, domain.OperationStateRejected:
-		return "#f87171", "#211114", "#fecaca"
+		return "pb-bar-bad"
 	default:
-		return "#64748b", "#111824", "#e2e8f0"
+		return "pb-bar-muted"
 	}
+}
+
+func bucketWidthClass(pct float64) string {
+	if pct <= 0 {
+		return "wf-w-0"
+	}
+	b := int((pct+2.5)/5.0) * 5
+	if b < 5 {
+		b = 5
+	}
+	if b > 100 {
+		b = 100
+	}
+	return fmt.Sprintf("wf-w-%d", b)
+}
+
+func formatDurationMs(ms int64) string {
+	if ms <= 0 {
+		return "—"
+	}
+	if ms < 1000 {
+		return fmt.Sprintf("%dms", ms)
+	}
+	sec := float64(ms) / 1000.0
+	if sec < 60 {
+		return fmt.Sprintf("%.1fs", sec)
+	}
+	mins := int(sec) / 60
+	rem := int(sec) % 60
+	return fmt.Sprintf("%dm %ds", mins, rem)
 }

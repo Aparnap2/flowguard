@@ -47,17 +47,61 @@ func (q *Queries) GetProcessNodeCounts(ctx context.Context, dollar_1 string) ([]
 	return items, nil
 }
 
-const getProcessTransitions = `-- name: GetProcessTransitions :many
+const getProcessSummary = `-- name: GetProcessSummary :one
+WITH op_spans AS (
+    SELECT
+        o.id,
+        o.state,
+        min(t.occurred_at) AS first_at,
+        max(t.occurred_at) AS last_at
+    FROM business_operations o
+    JOIN operation_transitions t ON t.operation_id = o.id
+    WHERE ($1::text = '' OR o.operation_type = $1)
+    GROUP BY o.id, o.state
+)
 SELECT
-    COALESCE(NULLIF(t.from_state, ''), 'start')::text AS from_state,
-    t.to_state,
+    count(*)::bigint AS total_ops,
+    count(*) FILTER (WHERE state = 'verified')::bigint AS verified_ops,
+    COALESCE(avg(GREATEST(EXTRACT(EPOCH FROM (last_at - first_at)) * 1000.0, 0)), 0)::bigint AS avg_cycle_ms
+FROM op_spans
+`
+
+type GetProcessSummaryRow struct {
+	TotalOps    int64
+	VerifiedOps int64
+	AvgCycleMs  int64
+}
+
+func (q *Queries) GetProcessSummary(ctx context.Context, dollar_1 string) (GetProcessSummaryRow, error) {
+	row := q.db.QueryRow(ctx, getProcessSummary, dollar_1)
+	var i GetProcessSummaryRow
+	err := row.Scan(&i.TotalOps, &i.VerifiedOps, &i.AvgCycleMs)
+	return i, err
+}
+
+const getProcessTransitions = `-- name: GetProcessTransitions :many
+WITH ordered AS (
+    SELECT
+        t.operation_id,
+        COALESCE(NULLIF(t.from_state, ''), 'start')::text AS from_state,
+        t.to_state,
+        t.occurred_at,
+        LAG(t.occurred_at) OVER (PARTITION BY t.operation_id ORDER BY t.occurred_at, t.id) AS prev_at
+    FROM operation_transitions t
+    JOIN business_operations o ON o.id = t.operation_id
+    WHERE ($1::text = '' OR o.operation_type = $1)
+)
+SELECT
+    from_state,
+    to_state,
     count(*)::bigint AS transition_count,
-    count(DISTINCT t.operation_id)::bigint AS operation_count
-FROM operation_transitions t
-JOIN business_operations o ON o.id = t.operation_id
-WHERE ($1::text = '' OR o.operation_type = $1)
-GROUP BY 1, t.to_state
-ORDER BY transition_count DESC, from_state ASC, t.to_state ASC
+    count(DISTINCT operation_id)::bigint AS operation_count,
+    COALESCE(avg(GREATEST(EXTRACT(EPOCH FROM (occurred_at - prev_at)) * 1000.0, 0)), 0)::bigint AS avg_duration_ms,
+    COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY GREATEST(EXTRACT(EPOCH FROM (occurred_at - prev_at)) * 1000.0, 0)), 0)::bigint AS p95_duration_ms,
+    COALESCE(max(GREATEST(EXTRACT(EPOCH FROM (occurred_at - prev_at)) * 1000.0, 0)), 0)::bigint AS max_duration_ms
+FROM ordered
+GROUP BY from_state, to_state
+ORDER BY transition_count DESC, from_state ASC, to_state ASC
 `
 
 type GetProcessTransitionsRow struct {
@@ -65,6 +109,9 @@ type GetProcessTransitionsRow struct {
 	ToState         string
 	TransitionCount int64
 	OperationCount  int64
+	AvgDurationMs   int64
+	P95DurationMs   int64
+	MaxDurationMs   int64
 }
 
 func (q *Queries) GetProcessTransitions(ctx context.Context, dollar_1 string) ([]GetProcessTransitionsRow, error) {
@@ -81,6 +128,9 @@ func (q *Queries) GetProcessTransitions(ctx context.Context, dollar_1 string) ([
 			&i.ToState,
 			&i.TransitionCount,
 			&i.OperationCount,
+			&i.AvgDurationMs,
+			&i.P95DurationMs,
+			&i.MaxDurationMs,
 		); err != nil {
 			return nil, err
 		}

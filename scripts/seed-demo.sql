@@ -1,4 +1,7 @@
--- Idempotent local demo seed for FlowGuard (Retail Fulfillment scenario).
+-- Idempotent local demo seed for FlowGuard (multi-workflow reliability dataset).
+-- Includes retail.fulfillment (28 operations) and invoice.billing (14 operations)
+-- with real branching paths, rework/retry loops, timeouts, rejections, partial
+-- completions, and realistic multi-second/minute timestamps.
 -- Run manually against a local dev database only:
 --   docker exec -i flowguard-db-1 psql -U flowguard -d flowguard < scripts/seed-demo.sql
 
@@ -24,6 +27,11 @@ DECLARE
 
     v_crun_202    uuid := '55555555-5555-5555-5555-555555555202';
     v_now         timestamptz := now();
+
+    i             int;
+    v_op_id       uuid;
+    v_bkey        text;
+    v_t0          timestamptz;
 BEGIN
     -- Contract & Test Lab
     INSERT INTO contracts (id, name, description, workflow_external_id, latest_version)
@@ -73,7 +81,7 @@ BEGIN
 
     UPDATE event_inbox SET last_error = 'malformed payload: missing customer_id' WHERE id = v_evt_dlq;
 
-    -- Business Operations (verified, partially_completed, unknown)
+    -- Anchor Operations (ORD-201, ORD-202, ORD-203)
     INSERT INTO business_operations (id, contract_id, operation_type, business_key, state, outcome_summary, version, correlation_id, opened_at, closed_at, updated_at)
     VALUES
         (v_op_201, v_contract_id, 'retail.fulfillment', 'ORD-201', 'verified', '3/3 external effects confirmed', 5, 'corr-ord-201', v_now - interval '24 minutes', v_now - interval '22 minutes', v_now - interval '22 minutes'),
@@ -97,7 +105,7 @@ BEGIN
         (v_op_202, 'accounting.reconcile', 'failed', 'inv_88', 'conditional', '{"expected_total":150,"observed_total":99}'::jsonb, NULL)
     ON CONFLICT (operation_id, name) DO NOTHING;
 
-    -- Waterfall Transitions for ORD-202 (only insert if none exist yet)
+    -- Transitions for anchor operations
     IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_202) THEN
         INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
             (v_op_202, '', 'received', 'inbound order event persisted', 'event-inbox', v_now - interval '10 minutes'),
@@ -106,8 +114,6 @@ BEGIN
             (v_op_202, 'processing', 'verifying', 'n8n execution 184 succeeded; awaiting external verification', 'n8n-adapter', v_now - interval '7 minutes'),
             (v_op_202, 'verifying', 'partially_completed', 'courier confirmed, video unknown, accounting conflict', 'consistency-v1', v_now - interval '2 minutes');
     END IF;
-
-    -- Happy path transitions for ORD-201 (verified)
     IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_201) THEN
         INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
             (v_op_201, '', 'received', 'inbound order event persisted', 'event-inbox', v_now - interval '24 minutes'),
@@ -116,8 +122,6 @@ BEGIN
             (v_op_201, 'processing', 'verifying', 'n8n execution 183 succeeded; awaiting external verification', 'n8n-adapter', v_now - interval '22 minutes 30 seconds'),
             (v_op_201, 'verifying', 'verified', '3/3 external effects confirmed', 'consistency-v1', v_now - interval '22 minutes');
     END IF;
-
-    -- Timeout path transitions for ORD-203 (unknown)
     IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_203) THEN
         INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
             (v_op_203, '', 'received', 'inbound order event persisted', 'event-inbox', v_now - interval '5 minutes'),
@@ -126,7 +130,7 @@ BEGIN
             (v_op_203, 'processing', 'unknown', 'n8n execution 181 timed out; external state unconfirmed', 'n8n-adapter', v_now - interval '4 minutes');
     END IF;
 
-    -- External Effects (M8) for ORD-202
+    -- External Effects (M8) & Consistency (M9) for ORD-202
     INSERT INTO external_effects (id, operation_id, checkpoint_name, provider, effect_type, idempotency_key, external_ref, expected_state, verification_status, last_verified_at)
     VALUES
         (v_eff_courier, v_op_202, 'courier.book', 'courier', 'shipment.create', 'ord-202:courier', 'AWB-9002', '{"status":"booked"}'::jsonb, 'confirmed', v_now - interval '3 minutes'),
@@ -134,7 +138,6 @@ BEGIN
         (v_eff_billing, v_op_202, 'accounting.reconcile', 'accounting', 'invoice.create', 'ord-202:inv', 'inv_88', '{"status":"invoiced","total":150}'::jsonb, 'conflicting', v_now - interval '2 minutes')
     ON CONFLICT (provider, idempotency_key) DO NOTHING;
 
-    -- Consistency Run & Open Discrepancies (M9) for ORD-202
     INSERT INTO consistency_runs (id, operation_id, status, evaluator_version, total_effects, confirmed_count, discrepancy_count, unknown_count, summary, evaluated_at)
     VALUES (
         v_crun_202, v_op_202, 'partially_consistent', 'consistency-v1', 3, 1, 2, 1,
@@ -147,4 +150,139 @@ BEGIN
         (v_op_202, v_eff_video, v_eff_video::text || ':provider_unavailable', 'packing_evidence', 'provider_unavailable', 'warning', 'video.upload confirmed', 'provider lookup timed out; external state unconfirmed', '["effect:ord-202:video"]'::jsonb, 'open', v_now - interval '2 minutes', v_now - interval '2 minutes'),
         (v_op_202, v_eff_billing, v_eff_billing::text || ':field_mismatch', 'accounting', 'field_mismatch', 'error', 'invoice.create total=150', 'total: expected 150, observed 99', '["effect:ord-202:inv"]'::jsonb, 'open', v_now - interval '2 minutes', v_now - interval '2 minutes')
     ON CONFLICT (operation_id, fingerprint) DO NOTHING;
+
+    -- Additional realistic retail.fulfillment cohort (25 operations: happy, retry loops, partial, unknown, failed, rejected)
+    FOR i IN 1..25 LOOP
+        v_op_id := ('33333333-3333-3333-3333-333333334' || lpad(i::text, 3, '0'))::uuid;
+        v_bkey  := 'ORD-' || (300 + i)::text;
+        v_t0    := v_now - ((i * 7 + 15) || ' minutes')::interval;
+
+        IF i <= 12 THEN
+            -- Happy path -> verified
+            INSERT INTO business_operations (id, contract_id, operation_type, business_key, state, outcome_summary, version, correlation_id, opened_at, closed_at, updated_at)
+            VALUES (v_op_id, v_contract_id, 'retail.fulfillment', v_bkey, 'verified', 'all external effects confirmed', 5, 'corr-' || lower(v_bkey), v_t0, v_t0 + interval '65 seconds', v_t0 + interval '65 seconds')
+            ON CONFLICT (operation_type, business_key) DO NOTHING;
+            IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_id) THEN
+                INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
+                    (v_op_id, '', 'received', 'event persisted', 'event-inbox', v_t0),
+                    (v_op_id, 'received', 'validating', 'contract attached', 'n8n-adapter', v_t0 + ((2 + (i % 4)) || ' seconds')::interval),
+                    (v_op_id, 'validating', 'processing', 'execution started', 'n8n-adapter', v_t0 + ((10 + (i % 8)) || ' seconds')::interval),
+                    (v_op_id, 'processing', 'verifying', 'execution succeeded', 'n8n-adapter', v_t0 + ((38 + (i * 2)) || ' seconds')::interval),
+                    (v_op_id, 'verifying', 'verified', '3/3 confirmed', 'consistency-v1', v_t0 + ((55 + (i * 3)) || ' seconds')::interval);
+            END IF;
+        ELSIF i <= 16 THEN
+            -- Rework/retry loop (processing -> validating -> processing -> verifying -> verified)
+            INSERT INTO business_operations (id, contract_id, operation_type, business_key, state, outcome_summary, version, correlation_id, opened_at, closed_at, updated_at)
+            VALUES (v_op_id, v_contract_id, 'retail.fulfillment', v_bkey, 'verified', 'verified after schema retry loop', 7, 'corr-' || lower(v_bkey), v_t0, v_t0 + interval '195 seconds', v_t0 + interval '195 seconds')
+            ON CONFLICT (operation_type, business_key) DO NOTHING;
+            IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_id) THEN
+                INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
+                    (v_op_id, '', 'received', 'event persisted', 'event-inbox', v_t0),
+                    (v_op_id, 'received', 'validating', 'contract attached', 'n8n-adapter', v_t0 + interval '3 seconds'),
+                    (v_op_id, 'validating', 'processing', 'attempt 1 started', 'n8n-adapter', v_t0 + interval '14 seconds'),
+                    (v_op_id, 'processing', 'validating', 'transient payload mismatch; re-validating', 'n8n-adapter', v_t0 + interval '52 seconds'),
+                    (v_op_id, 'validating', 'processing', 'attempt 2 started', 'n8n-adapter', v_t0 + interval '78 seconds'),
+                    (v_op_id, 'processing', 'verifying', 'attempt 2 succeeded', 'n8n-adapter', v_t0 + interval '134 seconds'),
+                    (v_op_id, 'verifying', 'verified', '3/3 confirmed after retry', 'consistency-v1', v_t0 + interval '195 seconds');
+            END IF;
+        ELSIF i <= 19 THEN
+            -- Slow courier timeout -> unknown -> recovered via verifying -> verified
+            INSERT INTO business_operations (id, contract_id, operation_type, business_key, state, outcome_summary, version, correlation_id, opened_at, closed_at, updated_at)
+            VALUES (v_op_id, v_contract_id, 'retail.fulfillment', v_bkey, 'verified', 'resolved from unknown via read-only probe', 6, 'corr-' || lower(v_bkey), v_t0, v_t0 + interval '260 seconds', v_t0 + interval '260 seconds')
+            ON CONFLICT (operation_type, business_key) DO NOTHING;
+            IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_id) THEN
+                INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
+                    (v_op_id, '', 'received', 'event persisted', 'event-inbox', v_t0),
+                    (v_op_id, 'received', 'validating', 'contract attached', 'n8n-adapter', v_t0 + interval '4 seconds'),
+                    (v_op_id, 'validating', 'processing', 'courier request sent', 'n8n-adapter', v_t0 + interval '16 seconds'),
+                    (v_op_id, 'processing', 'unknown', 'courier API timed out after commit', 'n8n-adapter', v_t0 + interval '76 seconds'),
+                    (v_op_id, 'unknown', 'verifying', 'read-only reconciliation scheduled', 'reconciliation', v_t0 + interval '210 seconds'),
+                    (v_op_id, 'verifying', 'verified', 'AWB confirmed absent-of-duplication', 'consistency-v1', v_t0 + interval '260 seconds');
+            END IF;
+        ELSIF i <= 21 THEN
+            -- Partially completed (discrepancy open)
+            INSERT INTO business_operations (id, contract_id, operation_type, business_key, state, outcome_summary, version, correlation_id, opened_at, closed_at, updated_at)
+            VALUES (v_op_id, v_contract_id, 'retail.fulfillment', v_bkey, 'partially_completed', 'packing video unconfirmed', 5, 'corr-' || lower(v_bkey), v_t0, NULL, v_t0 + interval '140 seconds')
+            ON CONFLICT (operation_type, business_key) DO NOTHING;
+            IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_id) THEN
+                INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
+                    (v_op_id, '', 'received', 'event persisted', 'event-inbox', v_t0),
+                    (v_op_id, 'received', 'validating', 'contract attached', 'n8n-adapter', v_t0 + interval '4 seconds'),
+                    (v_op_id, 'validating', 'processing', 'execution started', 'n8n-adapter', v_t0 + interval '15 seconds'),
+                    (v_op_id, 'processing', 'verifying', 'awaiting evidence check', 'n8n-adapter', v_t0 + interval '68 seconds'),
+                    (v_op_id, 'verifying', 'partially_completed', '1/3 external effects unconfirmed', 'consistency-v1', v_t0 + interval '140 seconds');
+            END IF;
+        ELSIF i <= 23 THEN
+            -- Failed at verification
+            INSERT INTO business_operations (id, contract_id, operation_type, business_key, state, outcome_summary, version, correlation_id, opened_at, closed_at, updated_at)
+            VALUES (v_op_id, v_contract_id, 'retail.fulfillment', v_bkey, 'failed', 'accounting invoice rejected permanently', 5, 'corr-' || lower(v_bkey), v_t0, v_t0 + interval '92 seconds', v_t0 + interval '92 seconds')
+            ON CONFLICT (operation_type, business_key) DO NOTHING;
+            IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_id) THEN
+                INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
+                    (v_op_id, '', 'received', 'event persisted', 'event-inbox', v_t0),
+                    (v_op_id, 'received', 'validating', 'contract attached', 'n8n-adapter', v_t0 + interval '3 seconds'),
+                    (v_op_id, 'validating', 'processing', 'execution started', 'n8n-adapter', v_t0 + interval '12 seconds'),
+                    (v_op_id, 'processing', 'verifying', 'execution ended', 'n8n-adapter', v_t0 + interval '48 seconds'),
+                    (v_op_id, 'verifying', 'failed', 'downstream accounting 422 permanent', 'consistency-v1', v_t0 + interval '92 seconds');
+            END IF;
+        ELSE
+            -- Rejected during validation
+            INSERT INTO business_operations (id, contract_id, operation_type, business_key, state, outcome_summary, version, correlation_id, opened_at, closed_at, updated_at)
+            VALUES (v_op_id, v_contract_id, 'retail.fulfillment', v_bkey, 'rejected', 'contract rejected: invalid SKU / negative total', 3, 'corr-' || lower(v_bkey), v_t0, v_t0 + interval '9 seconds', v_t0 + interval '9 seconds')
+            ON CONFLICT (operation_type, business_key) DO NOTHING;
+            IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_id) THEN
+                INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
+                    (v_op_id, '', 'received', 'event persisted', 'event-inbox', v_t0),
+                    (v_op_id, 'received', 'validating', 'contract attached', 'n8n-adapter', v_t0 + interval '3 seconds'),
+                    (v_op_id, 'validating', 'rejected', 'failed contract invariant check', 'contract-eval', v_t0 + interval '9 seconds');
+            END IF;
+        END IF;
+    END LOOP;
+
+    -- Second workflow: invoice.billing (14 operations)
+    FOR i IN 1..14 LOOP
+        v_op_id := ('33333333-3333-3333-3333-333333335' || lpad(i::text, 3, '0'))::uuid;
+        v_bkey  := 'INV-' || (700 + i)::text;
+        v_t0    := v_now - ((i * 11 + 20) || ' minutes')::interval;
+
+        IF i <= 8 THEN
+            INSERT INTO business_operations (id, contract_id, operation_type, business_key, state, outcome_summary, version, correlation_id, opened_at, closed_at, updated_at)
+            VALUES (v_op_id, NULL, 'invoice.billing', v_bkey, 'verified', 'invoice posted and reconciled', 5, 'corr-' || lower(v_bkey), v_t0, v_t0 + interval '42 seconds', v_t0 + interval '42 seconds')
+            ON CONFLICT (operation_type, business_key) DO NOTHING;
+            IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_id) THEN
+                INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
+                    (v_op_id, '', 'received', 'invoice event received', 'event-inbox', v_t0),
+                    (v_op_id, 'received', 'validating', 'tax rules checked', 'n8n-adapter', v_t0 + interval '3 seconds'),
+                    (v_op_id, 'validating', 'processing', 'ERP post initiated', 'n8n-adapter', v_t0 + interval '11 seconds'),
+                    (v_op_id, 'processing', 'verifying', 'ERP ack received', 'n8n-adapter', v_t0 + interval '26 seconds'),
+                    (v_op_id, 'verifying', 'verified', 'ledger balance matched', 'consistency-v1', v_t0 + interval '42 seconds');
+            END IF;
+        ELSIF i <= 11 THEN
+            -- Rework verifying -> processing -> verifying -> verified
+            INSERT INTO business_operations (id, contract_id, operation_type, business_key, state, outcome_summary, version, correlation_id, opened_at, closed_at, updated_at)
+            VALUES (v_op_id, NULL, 'invoice.billing', v_bkey, 'verified', 'verified after ERP sync retry', 7, 'corr-' || lower(v_bkey), v_t0, v_t0 + interval '168 seconds', v_t0 + interval '168 seconds')
+            ON CONFLICT (operation_type, business_key) DO NOTHING;
+            IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_id) THEN
+                INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
+                    (v_op_id, '', 'received', 'invoice event received', 'event-inbox', v_t0),
+                    (v_op_id, 'received', 'validating', 'tax rules checked', 'n8n-adapter', v_t0 + interval '4 seconds'),
+                    (v_op_id, 'validating', 'processing', 'ERP post attempt 1', 'n8n-adapter', v_t0 + interval '12 seconds'),
+                    (v_op_id, 'processing', 'verifying', 'ERP ack received', 'n8n-adapter', v_t0 + interval '35 seconds'),
+                    (v_op_id, 'verifying', 'processing', 'rounding mismatch; re-posting', 'consistency-v1', v_t0 + interval '88 seconds'),
+                    (v_op_id, 'processing', 'verifying', 'ERP post attempt 2', 'n8n-adapter', v_t0 + interval '132 seconds'),
+                    (v_op_id, 'verifying', 'verified', 'ledger balance matched', 'consistency-v1', v_t0 + interval '168 seconds');
+            END IF;
+        ELSE
+            INSERT INTO business_operations (id, contract_id, operation_type, business_key, state, outcome_summary, version, correlation_id, opened_at, closed_at, updated_at)
+            VALUES (v_op_id, NULL, 'invoice.billing', v_bkey, 'unknown', 'payment gateway timeout during capture', 4, 'corr-' || lower(v_bkey), v_t0, NULL, v_t0 + interval '82 seconds')
+            ON CONFLICT (operation_type, business_key) DO NOTHING;
+            IF NOT EXISTS (SELECT 1 FROM operation_transitions WHERE operation_id = v_op_id) THEN
+                INSERT INTO operation_transitions (operation_id, from_state, to_state, reason, actor, occurred_at) VALUES
+                    (v_op_id, '', 'received', 'invoice event received', 'event-inbox', v_t0),
+                    (v_op_id, 'received', 'validating', 'tax rules checked', 'n8n-adapter', v_t0 + interval '3 seconds'),
+                    (v_op_id, 'validating', 'processing', 'gateway capture called', 'n8n-adapter', v_t0 + interval '11 seconds'),
+                    (v_op_id, 'processing', 'unknown', 'gateway timed out; outcome unconfirmed', 'n8n-adapter', v_t0 + interval '82 seconds');
+            END IF;
+        END IF;
+    END LOOP;
 END $$;

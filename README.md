@@ -54,8 +54,11 @@ as product. See [`docs/screenshots/`](docs/screenshots/) for capture rules.
 ### Overview Dashboard (`/`)
 ![FlowGuard Dashboard](docs/screenshots/dashboard.png)
 
-### Process Explorer (`/process`)
+### Process Explorer — Frequency & Stage Bands (`/process`)
 ![FlowGuard Process Explorer](docs/screenshots/process-explorer.png)
+
+### Process Explorer — Latency & p95 Bottleneck Bands (`/process?mode=latency`)
+![FlowGuard Process Explorer Latency](docs/screenshots/process-explorer-latency.png)
 
 ### n8n Instances (`/instances`)
 ![FlowGuard n8n Instances](docs/screenshots/instances.png)

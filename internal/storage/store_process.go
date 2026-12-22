@@ -13,6 +13,10 @@ func (s *Store) GetProcessGraph(ctx context.Context, operationType string) (doma
 	if err != nil {
 		return domain.ProcessGraph{}, err
 	}
+	summary, err := s.q.GetProcessSummary(ctx, operationType)
+	if err != nil {
+		return domain.ProcessGraph{}, err
+	}
 	nodeRows, err := s.q.GetProcessNodeCounts(ctx, operationType)
 	if err != nil {
 		return domain.ProcessGraph{}, err
@@ -37,11 +41,17 @@ func (s *Store) GetProcessGraph(ctx context.Context, operationType string) (doma
 			ToState:         r.ToState,
 			TransitionCount: r.TransitionCount,
 			OperationCount:  r.OperationCount,
+			AvgDurationMs:   r.AvgDurationMs,
+			P95DurationMs:   r.P95DurationMs,
+			MaxDurationMs:   r.MaxDurationMs,
 		})
 	}
 	return domain.ProcessGraph{
 		OperationType:  operationType,
 		AvailableTypes: types,
+		TotalOps:       summary.TotalOps,
+		VerifiedOps:    summary.VerifiedOps,
+		AvgCycleMs:     summary.AvgCycleMs,
 		Nodes:          nodes,
 		Edges:          edges,
 	}, nil
