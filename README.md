@@ -122,11 +122,16 @@ flowchart LR
 | **M8** | External State Verification: typed `external_effects`, read-only `Verifier` adapters, `confirmed`/`absent`/`conflicting`/`unknown` (timeout never treated as `absent`) | ✅ Verified |
 | **M9** | Cross-System Consistency: immutable `consistency_runs`, `consistency_items` with provenance, configurable freshness, deduplicated fingerprinted discrepancies | ✅ Verified |
 | **M10** | Explicit Opt-In Compensation: versioned `compensation_contracts`, irreversible refusal, hash-bound expiring approvals, fail-closed executor, independent post-verification | ✅ Verified |
+| **M11** | Bounded Drift Detection: configurable thresholds, deduplicated `drift_findings`, auto-resolution when cleared (`migrations/0010_drift.sql`, `internal/drift`) | ✅ Verified |
+| **M12** | Deterministic Failure-Injection Lab: provider simulators with durable side-effect ledgers proving 0 duplicate writes on timeout-after-commit and conflicts (`internal/failurelab`) | ✅ Verified |
 
-### Planned next
-- **M11** — Bounded drift detection & scheduled cross-system consistency scans.
-- **M12** — Deterministic failure-injection lab with durable provider side-effect ledgers (measuring duplicate-side-effect and false-success rates).
+### Reference demos
+- [Retail Fulfillment Demo](testdata/demos/retail-fulfillment/README.md) — models order intake, courier booking, packing video evidence (timeout-after-commit), and accounting reconciliation (conflict).
+- n8n fixtures A/B/C in `testdata/n8n/`.
+
+### Remaining follow-ups
 - Fresh screenshots for `/contracts`, `/events`, `/operations`, `/consistency`, `/recovery` + demo recording.
+- Live multi-process crash/restart chaos drills and backup/restore drill evidence.
 
 ## Local development
 

@@ -176,6 +176,22 @@ type ContractVersion struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type DriftFinding struct {
+	ID              uuid.UUID
+	Fingerprint     string
+	Kind            string
+	Severity        string
+	ScopeType       string
+	ScopeID         string
+	Summary         string
+	ThresholdValue  string
+	ObservedValue   string
+	Status          string
+	FirstDetectedAt pgtype.Timestamptz
+	LastDetectedAt  pgtype.Timestamptz
+	ResolvedAt      pgtype.Timestamptz
+}
+
 type EventInbox struct {
 	ID                  uuid.UUID
 	Source              string
