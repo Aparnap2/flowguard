@@ -1,0 +1,106 @@
+{
+  "name": "fg-demo-g-payment-webhook-mockoon",
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveExecutionProgress": true
+  },
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "fg-payment-webhook", "responseMode": "responseNode", "options": {} },
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Payment Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 200],
+      "webhookId": "a1000000-0000-4000-8000-0000000000aa"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://10.0.2.1:3006/api/payments/idempotency-check",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body ?? $json) }}",
+        "options": { "timeout": 3000, "response": { "response": { "fullResponse": true, "neverError": true } } }
+      },
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Check Idempotency",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "typeValidation": "loose" },
+          "conditions": [{ "id": "not-seen", "leftValue": "={{ $json.body.seen }}", "rightValue": false, "operator": { "type": "boolean", "operation": "equals" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "First Delivery?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [480, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://10.0.2.1:3006/api/payments/ledger",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Payment Webhook').item.json.body ?? $('Payment Webhook').item.json) }}",
+        "options": { "timeout": 3000, "response": { "response": { "fullResponse": true, "neverError": true } } }
+      },
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "Write Ledger Charge",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { classification: 'charged_once', event_id: $json.body.event_id, ledger_tx_id: $json.body.ledger_tx_id, amount: $json.body.amount } }];"
+      },
+      "id": "a1000000-0000-4000-8000-000000000005",
+      "name": "Classify Charged",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { classification: 'deduplicated_no_side_effect', event_id: $json.body.event_id, existing_tx_id: $json.body.existing_tx_id } }];"
+      },
+      "id": "a1000000-0000-4000-8000-000000000006",
+      "name": "Classify Duplicate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 320]
+    },
+    {
+      "parameters": { "respondWith": "json", "responseBody": "={{ $json }}", "options": {} },
+      "id": "a1000000-0000-4000-8000-000000000007",
+      "name": "Respond Payment",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1200, 200]
+    }
+  ],
+  "connections": {
+    "Payment Webhook": { "main": [[{ "node": "Check Idempotency", "type": "main", "index": 0 }]] },
+    "Check Idempotency": { "main": [[{ "node": "First Delivery?", "type": "main", "index": 0 }]] },
+    "First Delivery?": {
+      "main": [
+        [{ "node": "Write Ledger Charge", "type": "main", "index": 0 }],
+        [{ "node": "Classify Duplicate", "type": "main", "index": 0 }]
+      ]
+    },
+    "Write Ledger Charge": { "main": [[{ "node": "Classify Charged", "type": "main", "index": 0 }]] },
+    "Classify Charged": { "main": [[{ "node": "Respond Payment", "type": "main", "index": 0 }]] },
+    "Classify Duplicate": { "main": [[{ "node": "Respond Payment", "type": "main", "index": 0 }]] }
+  }
+}

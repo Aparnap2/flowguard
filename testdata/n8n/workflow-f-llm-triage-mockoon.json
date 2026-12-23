@@ -1,0 +1,58 @@
+{
+  "name": "fg-demo-f-llm-triage-mockoon",
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveExecutionProgress": true
+  },
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "fg-llm-triage", "responseMode": "responseNode", "options": {} },
+      "id": "f1000000-0000-4000-8000-000000000001",
+      "name": "Ticket Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "f1000000-0000-4000-8000-0000000000ff"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://10.0.2.1:3006/api/llm/triage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body ?? $json) }}",
+        "options": { "timeout": 4000, "response": { "response": { "fullResponse": true, "neverError": true } } }
+      },
+      "id": "f1000000-0000-4000-8000-000000000002",
+      "name": "Call LLM Triage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.body?.content ?? '';\nconst finishReason = $json.body?.finish_reason ?? 'stop';\nif (!raw || raw.trim() === '') {\n  return [{ json: { classification: 'failed_empty_response', finish_reason: finishReason, parsed: null } }];\n}\nlet cleaned = raw.trim();\nlet hadFence = false;\nconst match = cleaned.match(/```(?:json)?([\\s\\S]*?)```/);\nif (match && match[1]) {\n  cleaned = match[1].trim();\n  hadFence = true;\n}\nlet parsed;\ntry {\n  parsed = JSON.parse(cleaned);\n} catch (err) {\n  return [{ json: { classification: 'failed_invalid_json', error: String(err.message), raw_sample: raw.slice(0, 80) } }];\n}\nconst required = ['ticket_id', 'priority', 'category'];\nconst missing = required.filter(k => !(k in parsed) || parsed[k] === null || parsed[k] === '');\nif (missing.length > 0) {\n  return [{ json: { classification: 'failed_schema_drift', missing_fields: missing, parsed } }];\n}\nreturn [{ json: { classification: hadFence ? 'recovered_from_markdown' : 'valid_structured_output', parsed } }];"
+      },
+      "id": "f1000000-0000-4000-8000-000000000003",
+      "name": "Sanitize & Validate Schema",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": { "respondWith": "json", "responseBody": "={{ $json }}", "options": {} },
+      "id": "f1000000-0000-4000-8000-000000000004",
+      "name": "Respond Triage",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [720, 0]
+    }
+  ],
+  "connections": {
+    "Ticket Webhook": { "main": [[{ "node": "Call LLM Triage", "type": "main", "index": 0 }]] },
+    "Call LLM Triage": { "main": [[{ "node": "Sanitize & Validate Schema", "type": "main", "index": 0 }]] },
+    "Sanitize & Validate Schema": { "main": [[{ "node": "Respond Triage", "type": "main", "index": 0 }]] }
+  }
+}
