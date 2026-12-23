@@ -73,3 +73,20 @@ func TestEvaluateStuckExecutions(t *testing.T) {
 		t.Fatalf("unexpected stuck IDs: %+v", findings)
 	}
 }
+
+func TestEvaluateClockSkew(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	future := now.Add(5*time.Hour + 30*time.Minute)
+	ok := now.Add(15 * time.Second)
+	past := now.Add(-10 * time.Minute)
+
+	findings := EvaluateClockSkew([]Execution{
+		{ID: "1", WorkflowID: "wf-tz", StartedAt: &future},
+		{ID: "2", WorkflowID: "wf-tz", StartedAt: &ok},
+		{ID: "3", WorkflowID: "wf-tz", StartedAt: &past},
+	}, now, 0)
+
+	if len(findings) != 1 || findings[0].ExecutionID != "1" {
+		t.Fatalf("expected only future-skewed execution 1, got %+v", findings)
+	}
+}
