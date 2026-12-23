@@ -1,6 +1,9 @@
 package n8n
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestEvaluateWorkflowHealth(t *testing.T) {
 	t.Run("settings omitted is unknown not missing", func(t *testing.T) {
@@ -45,5 +48,28 @@ func TestEvaluateRetrySignal(t *testing.T) {
 	}
 	if emptySig := EvaluateRetrySignal(nil); emptySig.RetryStorm || emptySig.TotalExecutions != 0 {
 		t.Fatalf("expected zero signal for empty input, got %+v", emptySig)
+	}
+}
+
+func TestEvaluateStuckExecutions(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	waitOld := now.Add(-2 * time.Hour)
+	waitNew := now.Add(-10 * time.Minute)
+	runOld := now.Add(-25 * time.Minute)
+	doneOld := now.Add(-3 * time.Hour)
+
+	findings := EvaluateStuckExecutions([]Execution{
+		{ID: "1", WorkflowID: "wf-a", Status: ExecutionStatusWaiting, StartedAt: &waitOld},
+		{ID: "2", WorkflowID: "wf-a", Status: ExecutionStatusWaiting, StartedAt: &waitNew},
+		{ID: "3", WorkflowID: "wf-b", Status: ExecutionStatusRunning, StartedAt: &runOld},
+		{ID: "4", WorkflowID: "wf-b", Status: ExecutionStatusSuccess, StartedAt: &doneOld},
+		{ID: "5", WorkflowID: "wf-c", Status: ExecutionStatusWaiting, StartedAt: nil},
+	}, now, 0, 0)
+
+	if len(findings) != 2 {
+		t.Fatalf("expected 2 stuck findings, got %d (%+v)", len(findings), findings)
+	}
+	if findings[0].ExecutionID != "1" || findings[1].ExecutionID != "3" {
+		t.Fatalf("unexpected stuck IDs: %+v", findings)
 	}
 }

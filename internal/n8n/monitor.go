@@ -1,6 +1,9 @@
 package n8n
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 // ErrorHandlerState honestly classifies whether a workflow has a configured
 // Error Workflow in the metadata returned by the n8n public API.
@@ -79,4 +82,53 @@ func EvaluateRetrySignal(execs []Execution) RetrySignal {
 	sig.RetryRatio = float64(sig.RetryCount) / float64(sig.TotalExecutions)
 	sig.RetryStorm = sig.RetryCount >= 3 && sig.RetryRatio >= 0.30
 	return sig
+}
+
+// StuckExecutionFinding flags an execution remaining in waiting or running past
+// its configured threshold (common with Queue-Mode sub-workflow + Wait hangs).
+type StuckExecutionFinding struct {
+	ExecutionID ID
+	WorkflowID  ID
+	Status      ExecutionStatus
+	Age         time.Duration
+	Threshold   time.Duration
+	Reason      string
+}
+
+// EvaluateStuckExecutions returns metadata-only findings for executions stuck
+// in waiting (> waitingMax) or running (> runningMax). Zero/negative thresholds
+// apply safe defaults (1h waiting, 15m running).
+func EvaluateStuckExecutions(execs []Execution, now time.Time, waitingMax, runningMax time.Duration) []StuckExecutionFinding {
+	if waitingMax <= 0 {
+		waitingMax = time.Hour
+	}
+	if runningMax <= 0 {
+		runningMax = 15 * time.Minute
+	}
+	var out []StuckExecutionFinding
+	for _, e := range execs {
+		if e.StartedAt == nil {
+			continue
+		}
+		age := now.Sub(*e.StartedAt)
+		switch e.Status {
+		case ExecutionStatusWaiting:
+			if age > waitingMax {
+				out = append(out, StuckExecutionFinding{
+					ExecutionID: e.ID, WorkflowID: e.WorkflowID, Status: e.Status,
+					Age: age, Threshold: waitingMax,
+					Reason: "execution stuck in waiting state past threshold",
+				})
+			}
+		case ExecutionStatusRunning:
+			if age > runningMax {
+				out = append(out, StuckExecutionFinding{
+					ExecutionID: e.ID, WorkflowID: e.WorkflowID, Status: e.Status,
+					Age: age, Threshold: runningMax,
+					Reason: "execution stuck in running state past threshold",
+				})
+			}
+		}
+	}
+	return out
 }
