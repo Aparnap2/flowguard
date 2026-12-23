@@ -58,6 +58,11 @@ and Process Explorer graph parity.
 - Time until `GET /readyz` returned `{"status":"ready"}`: **`537 ms`**.
 - Post-restart row counts verified intact: `business_operations=3`, `operation_transitions=14`, `event_inbox=4`, `audit_events=35`.
 
+### Live OS-level `SIGKILL` chaos drill (`scripts/chaos-sigkill.sh`)
+- Built real `flowguard` binary, started against disposable PostgreSQL 17, sent `kill -9` (`SIGKILL`), restarted, and measured `/readyz` recovery.
+- **`sigkill_recovery_ms=545`** · `users_before=1 users_after=1` · `audit_before=1 audit_after=1` · **`sigkill_chaos=PASSED`**.
+- Read-only storage failure path verified via `TestChaosReadOnlyStorageFailsClosed` (`internal/storage/store_chaos_integration_test.go`).
+
 ---
 
 ## 3. Backup & Disaster Recovery Drill

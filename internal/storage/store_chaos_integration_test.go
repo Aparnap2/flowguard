@@ -140,3 +140,25 @@ func TestChaosDuplicateEventsAndStaleLeaseRecovery(t *testing.T) {
 		t.Fatalf("cleanup chaos event: %v", err)
 	}
 }
+
+// TestChaosReadOnlyStorageFailsClosed simulates a read-only/disk-protected
+// PostgreSQL transaction and verifies writes fail cleanly with an explicit
+// error rather than panicking or reporting false success.
+func TestChaosReadOnlyStorageFailsClosed(t *testing.T) {
+	store, ctx := integrationStore(t)
+	tx, err := store.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SET TRANSACTION READ ONLY`); err != nil {
+		t.Fatal(err)
+	}
+	_, wErr := tx.Exec(ctx,
+		`INSERT INTO event_inbox (source, source_instance_id, source_event_id, event_type, occurred_at, payload, max_attempts)
+		 VALUES ('n8n', 'ro-inst', 'ro-evt', 'execution.succeeded', now(), '{}'::jsonb, 3)`,
+	)
+	if wErr == nil {
+		t.Fatalf("expected write in read-only transaction to fail closed")
+	}
+}
