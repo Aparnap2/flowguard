@@ -1,5 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="FlowGuard">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72" role="img" aria-label="FlowGuard">
+  <!-- Hard-edged architectural 3D extrusion (+6,+6 depth) — 0 blurs, 0 glow -->
+  <!-- F bracket: right & bottom extruded facets -->
+  <path fill="#475569" d="M40 8 L46 14 L38 24 L32 18 Z"/>
+  <path fill="#475569" d="M18 18 L24 24 L24 62 L18 56 Z"/>
+  <path fill="#334155" d="M8 56 H18 L24 62 H14 Z"/>
+  <path fill="#334155" d="M18 18 H32 L38 24 H24 Z"/>
+  <!-- G bracket: right & bottom extruded facets -->
+  <path fill="#475569" d="M56 8 L62 14 V62 L56 56 Z"/>
+  <path fill="#334155" d="M24 56 H56 L62 62 H30 Z"/>
+  <!-- Central emerald block: right & bottom extruded facets -->
+  <path fill="#047857" d="M40 27 L46 33 V43 L40 37 Z"/>
+  <path fill="#065F46" d="M24 37 H40 L46 43 H30 Z"/>
+
+  <!-- Front faces (crisp integer-grid silhouette) -->
   <path fill="#0F172A" d="M8 8 H40 L32 18 H18 V56 H8 Z"/>
   <path fill="#0F172A" d="M46 8 H56 V56 H24 L32 46 H46 Z"/>
-  <rect fill="#059669" x="24" y="27" width="16" height="10"/>
+  <rect fill="#10B981" x="24" y="27" width="16" height="10"/>
 </svg>
