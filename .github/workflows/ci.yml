@@ -52,7 +52,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - uses: sqlc-dev/setup-sqlc@v4
+      - uses: sqlc-dev/setup-sqlc@v5
         with:
           sqlc-version: ${{ env.SQLC_VERSION }}
       - name: Install templ
