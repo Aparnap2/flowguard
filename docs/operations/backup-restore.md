@@ -73,6 +73,31 @@ Latest clean restore drill against `flowguard-db-1` (PostgreSQL 17, schema versi
 - [x] Recorded backup/restore and DB restart recovery timings
 - [ ] Off-host encrypted backup automation (deployment-specific)
 
+## Off-host encrypted backup examples
+
+Always encrypt dumps before leaving the host, and keep `FLOWGUARD_ENCRYPTION_KEY`
+in a separate secret manager:
+
+```bash
+# 1. Create a verified local dump
+./scripts/backup-db.sh ./backups
+
+# 2. Encrypt with age (https://age-encryption.org)
+age -r "$AGE_RECIPIENT_PUBLIC_KEY" -o ./backups/latest.dump.age ./backups/flowguard-*.dump
+
+# 3. Upload to any S3-compatible bucket (AWS S3, Cloudflare R2, MinIO, Backblaze B2)
+aws s3 cp ./backups/latest.dump.age "s3://${BACKUP_BUCKET}/flowguard/flowguard-$(date -u +%Y%m%d).dump.age"
+
+# Or snapshot with restic (encrypted + deduplicated)
+restic -r "s3:${RESTIC_ENDPOINT}/${BACKUP_BUCKET}" backup ./backups
+```
+
+### Bounded retention cleanup
+FlowGuard provides `Store.RunRetentionCleanup(ctx, RetentionPolicy{...})` to
+prune expired `processed` `event_inbox` rows and finished
+`reconciliation_attempts` in bounded batches while **never** touching
+`audit_events`, `dead_letter`, or in-flight events.
+
 ## Related
 
 - Recovery design and failure classes: [`../guides/recovery.md`](../guides/recovery.md)
