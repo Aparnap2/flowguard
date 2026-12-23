@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-labelledby="fg-title fg-desc">
+  <title id="fg-title">FlowGuard Logo</title>
+  <desc id="fg-desc">Minimal shield emblem fused with a branching workflow verification pulse</desc>
+  <defs>
+    <linearGradient id="fg-shield-stroke" x1="24" y1="16" x2="136" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="55%" stop-color="#14b8a6"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="fg-shield-fill" x1="80" y1="16" x2="80" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#111b2a"/>
+      <stop offset="100%" stop-color="#090e16"/>
+    </linearGradient>
+    <radialGradient id="fg-glow" cx="50%" cy="38%" r="52%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded obsidian badge so mark reads cleanly on both GitHub light & dark themes -->
+  <rect x="6" y="6" width="148" height="148" rx="32" fill="#0b1018" stroke="#1f2a3d" stroke-width="2"/>
+  <rect x="6" y="6" width="148" height="148" rx="32" fill="url(#fg-glow)"/>
+
+  <!-- Minimal geometric shield -->
+  <path
+    d="M80 24 L124 41 C124 84 106 116 80 135 C54 116 36 84 36 41 Z"
+    fill="url(#fg-shield-fill)"
+    stroke="url(#fg-shield-stroke)"
+    stroke-width="4.5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Branching workflow path -->
+  <path
+    d="M52 78 L66 78 C71 78 72 62 79 62 L85 62 M66 78 C71 78 72 95 79 95 L98 95"
+    fill="none"
+    stroke="#64748b"
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Verified pulse checkmark path -->
+  <path
+    d="M52 78 L66 78 L77 90 L108 58"
+    fill="none"
+    stroke="#34d399"
+    stroke-width="4.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Workflow nodes -->
+  <circle cx="52" cy="78" r="5.5" fill="#0b1018" stroke="#e2e8f0" stroke-width="2.6"/>
+  <circle cx="88" cy="62" r="4.5" fill="#0b1018" stroke="#94a3b8" stroke-width="2.4"/>
+  <circle cx="100" cy="95" r="4.5" fill="#0b1018" stroke="#fbbf24" stroke-width="2.4"/>
+  <circle cx="108" cy="58" r="5.5" fill="#34d399" stroke="#ecfdf5" stroke-width="2"/>
+</svg>
