@@ -41,19 +41,26 @@ func (id ID) MarshalJSON() ([]byte, error) {
 	return json.Marshal(string(id))
 }
 
+// WorkflowSettings captures non-sensitive reliability settings exposed by the
+// n8n public API. Credentials and node parameters are never captured.
+type WorkflowSettings struct {
+	ErrorWorkflow string `json:"errorWorkflow,omitempty"`
+}
+
 // Workflow holds the workflow metadata FlowGuard persists for discovery.
 // Raw node definitions, credentials and pinned data are intentionally ignored:
 // they may contain sensitive customer configuration.
 type Workflow struct {
-	ID              ID         `json:"id"`
-	Name            string     `json:"name"`
-	Active          bool       `json:"active"`
-	ActiveVersionID *ID        `json:"activeVersionId,omitempty"`
-	VersionID       *ID        `json:"versionId,omitempty"`
-	TriggerCount    int        `json:"triggerCount"`
-	IsArchived      bool       `json:"isArchived"`
-	CreatedAt       *time.Time `json:"createdAt,omitempty"`
-	UpdatedAt       *time.Time `json:"updatedAt,omitempty"`
+	ID              ID                `json:"id"`
+	Name            string            `json:"name"`
+	Active          bool              `json:"active"`
+	ActiveVersionID *ID               `json:"activeVersionId,omitempty"`
+	VersionID       *ID               `json:"versionId,omitempty"`
+	TriggerCount    int               `json:"triggerCount"`
+	IsArchived      bool              `json:"isArchived"`
+	Settings        *WorkflowSettings `json:"settings,omitempty"`
+	CreatedAt       *time.Time        `json:"createdAt,omitempty"`
+	UpdatedAt       *time.Time        `json:"updatedAt,omitempty"`
 }
 
 // ExecutionStatus is the lifecycle status reported by n8n for an execution.
