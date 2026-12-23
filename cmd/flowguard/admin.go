@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -14,18 +15,62 @@ import (
 	"github.com/Aparnap2/flowguard/internal/auth"
 	"github.com/Aparnap2/flowguard/internal/config"
 	"github.com/Aparnap2/flowguard/internal/domain"
+	"github.com/Aparnap2/flowguard/internal/secret"
 	"github.com/Aparnap2/flowguard/internal/storage"
 )
 
 func runAdmin(args []string) error {
-	if len(args) == 0 || args[0] != "create" {
-		return errors.New("usage: flowguard admin create --email you@example.com [--name \"Your Name\"] [--role owner]")
+	if len(args) == 0 {
+		return errors.New("usage: flowguard admin <create|rotate-key>")
 	}
+	switch args[0] {
+	case "create":
+		return runAdminCreate(args[1:])
+	case "rotate-key":
+		return runAdminRotateKey()
+	default:
+		return errors.New("usage: flowguard admin <create|rotate-key>")
+	}
+}
+
+func runAdminRotateKey() error {
+	oldHex := strings.TrimSpace(os.Getenv("FLOWGUARD_OLD_ENCRYPTION_KEY"))
+	newHex := strings.TrimSpace(os.Getenv("FLOWGUARD_NEW_ENCRYPTION_KEY"))
+	if oldHex == "" || newHex == "" {
+		return errors.New("FLOWGUARD_OLD_ENCRYPTION_KEY and FLOWGUARD_NEW_ENCRYPTION_KEY (64 hex chars each) are required")
+	}
+	oldKey, err := hex.DecodeString(oldHex)
+	if err != nil {
+		return fmt.Errorf("decode FLOWGUARD_OLD_ENCRYPTION_KEY: %w", err)
+	}
+	newKey, err := hex.DecodeString(newHex)
+	if err != nil {
+		return fmt.Errorf("decode FLOWGUARD_NEW_ENCRYPTION_KEY: %w", err)
+	}
+	oldBox, err := secret.New(oldKey)
+	if err != nil {
+		return err
+	}
+	newBox, err := secret.New(newKey)
+	if err != nil {
+		return err
+	}
+	return withStore(func(ctx context.Context, _ config.Config, store *storage.Store) error {
+		count, rErr := store.RotateInstanceAPIKeys(ctx, oldBox, newBox)
+		if rErr != nil {
+			return rErr
+		}
+		fmt.Printf("rotated %d n8n instance secret(s); update FLOWGUARD_ENCRYPTION_KEY and restart FlowGuard\n", count)
+		return nil
+	})
+}
+
+func runAdminCreate(args []string) error {
 	fs := flag.NewFlagSet("admin create", flag.ContinueOnError)
 	email := fs.String("email", "", "account email (required)")
 	name := fs.String("name", "", "display name")
 	role := fs.String("role", string(domain.RoleOwner), "role: owner, admin, member, viewer")
-	if err := fs.Parse(args[1:]); err != nil {
+	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if strings.TrimSpace(*email) == "" {
