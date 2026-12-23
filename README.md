@@ -96,6 +96,13 @@ as product. See [`docs/screenshots/`](docs/screenshots/) for capture rules.
 ### n8n Workflow — Failure & Recovery (`fg-demo-b-failure-recovery`)
 ![n8n Failure Recovery Workflow](docs/screenshots/n8n-workflow-failure-recovery.png)
 
+### Complex n8n + Mockoon E2E (`fg-demo-d-retail-fulfillment-mockoon`, 10 nodes)
+See full live execution matrix in [`docs/operations/mockoon-n8n-e2e-report.md`](docs/operations/mockoon-n8n-e2e-report.md).
+
+![n8n Retail Fulfillment Mockoon Workflow](docs/screenshots/n8n-workflow-retail-mockoon.png)
+![n8n Mockoon Executions Trace](docs/screenshots/n8n-executions-mockoon.png)
+![FlowGuard Synced Mockoon Executions](docs/screenshots/instance-detail-mockoon.png)
+
 ## Architecture
 
 One Go binary, one PostgreSQL 17 database, no Python runtime, no Redis for

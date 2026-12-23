@@ -1,0 +1,270 @@
+{
+  "uuid": "7f3c91a0-5b2e-4f88-9c01-111122223333",
+  "lastMigration": 32,
+  "name": "FlowGuard Retail Fulfillment Mock API",
+  "endpointPrefix": "api",
+  "latency": 0,
+  "port": 3005,
+  "hostname": "0.0.0.0",
+  "folders": [],
+  "routes": [
+    {
+      "uuid": "10000000-0000-4000-8000-000000000001",
+      "type": "http",
+      "documentation": "Validate incoming order payload; rejects negative or zero total.",
+      "method": "post",
+      "endpoint": "orders/validate",
+      "responses": [
+        {
+          "uuid": "10000000-0000-4000-9000-000000000001",
+          "body": "{\"valid\":false,\"error\":\"invalid_order_total\",\"message\":\"order total must be > 0\",\"order_id\":\"{{body 'order_id'}}\"}",
+          "latency": 60,
+          "statusCode": 422,
+          "label": "Reject invalid order",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            { "target": "body", "modifier": "scenario", "value": "reject", "invert": false, "operator": "equals" }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "10000000-0000-4000-9000-000000000002",
+          "body": "{\"valid\":true,\"order_id\":\"{{body 'order_id'}}\",\"expected_total\":{{body 'total'}},\"customer_id\":\"{{body 'customer_id'}}\"}",
+          "latency": 45,
+          "statusCode": 200,
+          "label": "Order valid",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null
+    },
+    {
+      "uuid": "10000000-0000-4000-8000-000000000002",
+      "type": "http",
+      "documentation": "Book courier shipment and return AWB reference.",
+      "method": "post",
+      "endpoint": "courier/shipments",
+      "responses": [
+        {
+          "uuid": "10000000-0000-4000-9000-000000000011",
+          "body": "{\"status\":\"booked\",\"provider\":\"courier\",\"courier_awb\":\"AWB-{{faker 'string.alphanumeric' 6}}\",\"order_id\":\"{{body 'order_id'}}\",\"booked_at\":\"{{now}}\"}",
+          "latency": 95,
+          "statusCode": 201,
+          "label": "Shipment booked",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null
+    },
+    {
+      "uuid": "10000000-0000-4000-8000-000000000003",
+      "type": "http",
+      "documentation": "Upload packing video evidence; simulates timeout-after-commit when scenario=timeout.",
+      "method": "post",
+      "endpoint": "packing-video/upload",
+      "responses": [
+        {
+          "uuid": "10000000-0000-4000-9000-000000000021",
+          "body": "{\"uploaded\":true,\"packing_video_ref\":\"vid-{{body 'order_id'}}\",\"note\":\"committed after client timeout\"}",
+          "latency": 4200,
+          "statusCode": 200,
+          "label": "Timeout after commit (4.2s latency)",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            { "target": "body", "modifier": "scenario", "value": "timeout", "invert": false, "operator": "equals" }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "10000000-0000-4000-9000-000000000022",
+          "body": "{\"uploaded\":true,\"provider\":\"packing_evidence\",\"packing_video_ref\":\"vid-{{body 'order_id'}}\",\"stored_at\":\"{{now}}\"}",
+          "latency": 120,
+          "statusCode": 200,
+          "label": "Video uploaded",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null
+    },
+    {
+      "uuid": "10000000-0000-4000-8000-000000000004",
+      "type": "http",
+      "documentation": "Create accounting invoice; returns HTTP 200 with wrong total on mismatch scenario (silent business failure) or 422 on fail scenario.",
+      "method": "post",
+      "endpoint": "accounting/invoices",
+      "responses": [
+        {
+          "uuid": "10000000-0000-4000-9000-000000000031",
+          "body": "{\"status\":\"invoiced\",\"invoice_id\":\"INV-{{body 'order_id'}}\",\"order_id\":\"{{body 'order_id'}}\",\"invoice_total\":99,\"warning\":\"discount rounding override applied\"}",
+          "latency": 85,
+          "statusCode": 200,
+          "label": "Silent business failure (wrong total)",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            { "target": "body", "modifier": "scenario", "value": "mismatch", "invert": false, "operator": "equals" }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "10000000-0000-4000-9000-000000000032",
+          "body": "{\"error\":\"tax_code_rejected\",\"message\":\"downstream accounting rejected invoice permanently\",\"order_id\":\"{{body 'order_id'}}\"}",
+          "latency": 70,
+          "statusCode": 422,
+          "label": "Permanent 422 rejection",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [
+            { "target": "body", "modifier": "scenario", "value": "accounting_fail", "invert": false, "operator": "equals" }
+          ],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": false,
+          "crudKey": "id",
+          "callbacks": []
+        },
+        {
+          "uuid": "10000000-0000-4000-9000-000000000033",
+          "body": "{\"status\":\"invoiced\",\"invoice_id\":\"INV-{{body 'order_id'}}\",\"order_id\":\"{{body 'order_id'}}\",\"invoice_total\":{{body 'total'}},\"posted_at\":\"{{now}}\"}",
+          "latency": 110,
+          "statusCode": 201,
+          "label": "Invoice created",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null
+    },
+    {
+      "uuid": "10000000-0000-4000-8000-000000000005",
+      "type": "http",
+      "documentation": "Send ops alert / notification summary.",
+      "method": "post",
+      "endpoint": "notifications/ops",
+      "responses": [
+        {
+          "uuid": "10000000-0000-4000-9000-000000000041",
+          "body": "{\"delivered\":true,\"channel\":\"#ops-reliability\",\"ts\":\"{{now}}\"}",
+          "latency": 30,
+          "statusCode": 200,
+          "label": "Notification delivered",
+          "headers": [{ "key": "Content-Type", "value": "application/json" }],
+          "bodyType": "INLINE",
+          "filePath": "",
+          "databucketID": "",
+          "sendFileAsBody": false,
+          "rules": [],
+          "rulesOperator": "OR",
+          "disableTemplating": false,
+          "fallbackTo404": false,
+          "default": true,
+          "crudKey": "id",
+          "callbacks": []
+        }
+      ],
+      "responseMode": null
+    }
+  ],
+  "rootChildren": [
+    { "type": "route", "uuid": "10000000-0000-4000-8000-000000000001" },
+    { "type": "route", "uuid": "10000000-0000-4000-8000-000000000002" },
+    { "type": "route", "uuid": "10000000-0000-4000-8000-000000000003" },
+    { "type": "route", "uuid": "10000000-0000-4000-8000-000000000004" },
+    { "type": "route", "uuid": "10000000-0000-4000-8000-000000000005" }
+  ],
+  "proxyMode": false,
+  "proxyHost": "",
+  "proxyRemovePrefix": false,
+  "tlsOptions": {
+    "enabled": false,
+    "type": "CERT",
+    "pfxKey": "",
+    "certPath": "",
+    "keyPath": "",
+    "caPath": "",
+    "passphrase": ""
+  },
+  "cors": true,
+  "headers": [
+    { "key": "X-Powered-By", "value": "Mockoon" }
+  ],
+  "proxyReqHeaders": [
+    { "key": "X-Powered-By", "value": "Mockoon" }
+  ],
+  "proxyResHeaders": [],
+  "data": [],
+  "callbacks": []
+}

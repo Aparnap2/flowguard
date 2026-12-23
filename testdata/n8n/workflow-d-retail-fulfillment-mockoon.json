@@ -1,0 +1,236 @@
+{
+  "name": "fg-demo-d-retail-fulfillment-mockoon",
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveExecutionProgress": true
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fg-retail-fulfillment",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "d1000000-0000-4000-8000-000000000001",
+      "name": "Order Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 260],
+      "webhookId": "d1000000-0000-4000-8000-0000000000dd"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://10.0.2.1:3005/api/orders/validate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body ?? $json) }}",
+        "options": {
+          "timeout": 4000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "d1000000-0000-4000-8000-000000000002",
+      "name": "Validate Order",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 260]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-valid-200",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d1000000-0000-4000-8000-000000000003",
+      "name": "Order Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [480, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://10.0.2.1:3005/api/courier/shipments",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Order Webhook').item.json.body ?? $('Order Webhook').item.json) }}",
+        "options": {
+          "timeout": 4000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "d1000000-0000-4000-8000-000000000004",
+      "name": "Book Courier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [740, 120]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://10.0.2.1:3005/api/packing-video/upload",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Order Webhook').item.json.body ?? $('Order Webhook').item.json) }}",
+        "options": {
+          "timeout": 2000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "d1000000-0000-4000-8000-000000000005",
+      "name": "Upload Packing Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [980, 120],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://10.0.2.1:3005/api/accounting/invoices",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Order Webhook').item.json.body ?? $('Order Webhook').item.json) }}",
+        "options": {
+          "timeout": 4000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "d1000000-0000-4000-8000-000000000006",
+      "name": "Create Invoice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1220, 120],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const order = $('Order Webhook').item.json.body ?? $('Order Webhook').item.json;\nconst courier = $('Book Courier').item.json;\nconst video = $('Upload Packing Video').item.json;\nconst invoice = $('Create Invoice').item.json;\n\nconst videoTimedOut = Boolean(video.error) || !video.body || video.body.uploaded !== true;\nconst invStatus = invoice.statusCode ?? 0;\nconst invBody = invoice.body ?? {};\nconst expectedTotal = Number(order.total ?? 0);\nconst actualTotal = Number(invBody.invoice_total ?? -1);\n\nlet classification = 'verified_candidate';\nlet discrepancy = null;\nif (invStatus >= 400 || invStatus === 0) {\n  classification = 'failed_accounting';\n  discrepancy = { category: 'downstream_rejected', status: invStatus };\n} else if (videoTimedOut) {\n  classification = 'unknown_timeout';\n  discrepancy = { category: 'timeout_after_commit', effect: 'packing_evidence.upload' };\n} else if (actualTotal !== expectedTotal) {\n  classification = 'partially_completed_mismatch';\n  discrepancy = { category: 'field_mismatch', expected_total: expectedTotal, observed_total: actualTotal };\n}\n\nreturn [{\n  json: {\n    order_id: order.order_id,\n    classification,\n    expected_total: expectedTotal,\n    invoice_total: actualTotal,\n    courier_awb: courier.body?.courier_awb ?? null,\n    packing_video_ref: videoTimedOut ? null : (video.body?.packing_video_ref ?? null),\n    invoice_id: invBody.invoice_id ?? null,\n    discrepancy\n  }\n}];"
+      },
+      "id": "d1000000-0000-4000-8000-000000000007",
+      "name": "Classify Outcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1460, 120]
+    },
+    {
+      "parameters": {
+        "jsCode": "const order = $('Order Webhook').item.json.body ?? $('Order Webhook').item.json;\nconst val = $('Validate Order').item.json;\nreturn [{\n  json: {\n    order_id: order.order_id,\n    classification: 'rejected',\n    status_code: val.statusCode ?? 422,\n    error: val.body?.error ?? 'invalid_order'\n  }\n}];"
+      },
+      "id": "d1000000-0000-4000-8000-000000000008",
+      "name": "Classify Rejected",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://10.0.2.1:3005/api/notifications/ops",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 3000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "d1000000-0000-4000-8000-000000000009",
+      "name": "Notify Ops",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1700, 260],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $('Classify Outcome').isExecuted ? $('Classify Outcome').item.json : $('Classify Rejected').item.json }}",
+        "options": {}
+      },
+      "id": "d1000000-0000-4000-8000-000000000010",
+      "name": "Respond Outcome",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1940, 260]
+    }
+  ],
+  "connections": {
+    "Order Webhook": {
+      "main": [[{ "node": "Validate Order", "type": "main", "index": 0 }]]
+    },
+    "Validate Order": {
+      "main": [[{ "node": "Order Valid?", "type": "main", "index": 0 }]]
+    },
+    "Order Valid?": {
+      "main": [
+        [{ "node": "Book Courier", "type": "main", "index": 0 }],
+        [{ "node": "Classify Rejected", "type": "main", "index": 0 }]
+      ]
+    },
+    "Book Courier": {
+      "main": [[{ "node": "Upload Packing Video", "type": "main", "index": 0 }]]
+    },
+    "Upload Packing Video": {
+      "main": [[{ "node": "Create Invoice", "type": "main", "index": 0 }]]
+    },
+    "Create Invoice": {
+      "main": [[{ "node": "Classify Outcome", "type": "main", "index": 0 }]]
+    },
+    "Classify Outcome": {
+      "main": [[{ "node": "Notify Ops", "type": "main", "index": 0 }]]
+    },
+    "Classify Rejected": {
+      "main": [[{ "node": "Notify Ops", "type": "main", "index": 0 }]]
+    },
+    "Notify Ops": {
+      "main": [[{ "node": "Respond Outcome", "type": "main", "index": 0 }]]
+    }
+  }
+}
