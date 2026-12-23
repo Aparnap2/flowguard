@@ -165,3 +165,35 @@ func EvaluateClockSkew(execs []Execution, now time.Time, maxSkew time.Duration) 
 	}
 	return out
 }
+
+// TimingAnomaly flags metadata integrity problems on n8n execution timestamps
+// (finished execution missing stoppedAt, or stoppedAt earlier than startedAt).
+type TimingAnomaly struct {
+	ExecutionID ID
+	WorkflowID  ID
+	Kind        string
+	Reason      string
+}
+
+// EvaluateTimingAnomalies inspects execution metadata for missing stoppedAt on
+// finished executions and inverted durations (stoppedAt < startedAt).
+func EvaluateTimingAnomalies(execs []Execution) []TimingAnomaly {
+	var out []TimingAnomaly
+	for _, e := range execs {
+		if e.Finished && e.StoppedAt == nil {
+			out = append(out, TimingAnomaly{
+				ExecutionID: e.ID, WorkflowID: e.WorkflowID,
+				Kind:   "missing_stopped_at",
+				Reason: "finished execution is missing stoppedAt timestamp",
+			})
+		}
+		if e.StartedAt != nil && e.StoppedAt != nil && e.StoppedAt.Before(*e.StartedAt) {
+			out = append(out, TimingAnomaly{
+				ExecutionID: e.ID, WorkflowID: e.WorkflowID,
+				Kind:   "inverted_duration",
+				Reason: "execution stoppedAt precedes startedAt",
+			})
+		}
+	}
+	return out
+}

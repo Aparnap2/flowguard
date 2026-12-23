@@ -90,3 +90,23 @@ func TestEvaluateClockSkew(t *testing.T) {
 		t.Fatalf("expected only future-skewed execution 1, got %+v", findings)
 	}
 }
+
+func TestEvaluateTimingAnomalies(t *testing.T) {
+	t0 := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	earlier := t0.Add(-5 * time.Second)
+	later := t0.Add(5 * time.Second)
+
+	anomalies := EvaluateTimingAnomalies([]Execution{
+		{ID: "1", WorkflowID: "wf-1", Finished: true, StartedAt: &t0, StoppedAt: nil},
+		{ID: "2", WorkflowID: "wf-1", Finished: true, StartedAt: &t0, StoppedAt: &earlier},
+		{ID: "3", WorkflowID: "wf-1", Finished: true, StartedAt: &t0, StoppedAt: &later},
+		{ID: "4", WorkflowID: "wf-1", Finished: false, StartedAt: &t0, StoppedAt: nil},
+	})
+
+	if len(anomalies) != 2 {
+		t.Fatalf("expected 2 timing anomalies, got %d (%+v)", len(anomalies), anomalies)
+	}
+	if anomalies[0].Kind != "missing_stopped_at" || anomalies[1].Kind != "inverted_duration" {
+		t.Fatalf("unexpected anomaly kinds: %+v", anomalies)
+	}
+}
