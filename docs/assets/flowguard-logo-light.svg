@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="FlowGuard">
+  <path fill="#0F172A" d="M8 8 H40 L32 18 H18 V56 H8 Z"/>
+  <path fill="#0F172A" d="M46 8 H56 V56 H24 L32 46 H46 Z"/>
+  <rect fill="#059669" x="24" y="27" width="16" height="10"/>
+</svg>

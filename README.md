@@ -1,5 +1,9 @@
 <div align="center">
-  <img src="docs/assets/flowguard-logo.svg" alt="FlowGuard Logo" width="128" height="128" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/flowguard-logo.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/flowguard-logo-light.svg" />
+    <img src="docs/assets/flowguard-logo-light.svg" alt="FlowGuard" width="88" height="88" />
+  </picture>
 
   <h1>FlowGuard</h1>
 
