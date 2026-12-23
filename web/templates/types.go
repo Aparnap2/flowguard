@@ -614,3 +614,55 @@ type RecoveryTransitionRow struct {
 	Actor      string
 	OccurredAt string
 }
+
+// CompensationsData backs the M10 /compensations page.
+type CompensationsData struct {
+	BaseData
+	Contracts []CompensationContractRow
+	Plans     []CompensationPlanRow
+}
+
+// CompensationContractRow renders one versioned compensation contract.
+type CompensationContractRow struct {
+	Provider         string
+	EffectType       string
+	Version          int
+	ActionName       string
+	Reversible       bool
+	RequiresApproval bool
+}
+
+// CompensationPlanRow renders one compensation plan tied to an operation.
+type CompensationPlanRow struct {
+	ID              string
+	OperationID     string
+	OperationHref   string
+	ContractVersion int
+	IdempotencyKey  string
+	Status          string
+	StatusClass     string
+	ExpiresAt       string
+	Reason          string
+}
+
+// DriftData backs the M11 /drift page.
+type DriftData struct {
+	BaseData
+	Findings []DriftFindingRow
+	CanScan  bool
+	Flash    string
+}
+
+// DriftFindingRow renders one deduplicated drift finding.
+type DriftFindingRow struct {
+	Kind          string
+	Severity      string
+	SeverityClass string
+	ScopeType     string
+	ScopeID       string
+	ScopeHref     string
+	Summary       string
+	Threshold     string
+	Observed      string
+	LastDetected  string
+}

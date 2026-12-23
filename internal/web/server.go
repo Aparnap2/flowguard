@@ -110,6 +110,20 @@ type ProcessGraphStore interface {
 	GetProcessGraph(ctx context.Context, operationType string) (domain.ProcessGraph, error)
 }
 
+// CompensationViewStore is the bounded read-only M10 compensation view surface.
+// It is satisfied by *storage.Store.
+type CompensationViewStore interface {
+	ListCompensationContracts(ctx context.Context, limit int) ([]domain.CompensationContract, error)
+	ListRecentCompensationPlans(ctx context.Context, limit int) ([]domain.CompensationPlan, error)
+}
+
+// DriftViewService is the bounded M11 drift detection surface.
+// It is satisfied by *drift.Service.
+type DriftViewService interface {
+	ListOpen(ctx context.Context, limit int) ([]domain.DriftFinding, error)
+	Scan(ctx context.Context) (domain.DriftScanSummary, []domain.DriftFinding, error)
+}
+
 // Deps are the server's collaborators.
 type Deps struct {
 	Config         config.Config
@@ -127,6 +141,8 @@ type Deps struct {
 	Verification   VerificationService
 	Consistency    ConsistencyService
 	Process        ProcessGraphStore
+	Compensations  CompensationViewStore
+	Drift          DriftViewService
 	Version        string
 	Commit         string
 }
@@ -148,6 +164,8 @@ type Server struct {
 	verification   VerificationService
 	consistency    ConsistencyService
 	process        ProcessGraphStore
+	compensations  CompensationViewStore
+	drift          DriftViewService
 	version        string
 	commit         string
 	started        time.Time
@@ -174,6 +192,8 @@ func NewServer(d Deps) (*Server, error) {
 		verification:   d.Verification,
 		consistency:    d.Consistency,
 		process:        d.Process,
+		compensations:  d.Compensations,
+		drift:          d.Drift,
 		version:        d.Version,
 		commit:         d.Commit,
 		started:        time.Now(),
@@ -232,9 +252,11 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/operations", s.operationsPage)
 			r.Get("/operations/{id}", s.operationDetailPage)
 			r.Get("/consistency", s.consistencyPage)
+			r.Get("/drift", s.driftPage)
 
 			r.Get("/recovery", s.recoveryQueuePage)
 			r.Get("/recovery/{operationID}", s.recoveryDetailPage)
+			r.Get("/compensations", s.compensationsPage)
 
 			r.Group(func(r chi.Router) {
 				r.Use(auth.RequireRole(domain.RoleOwner, domain.RoleAdmin, domain.RoleMember))
@@ -254,6 +276,7 @@ func (s *Server) Handler() http.Handler {
 				r.Post("/instances/{id}/test", s.testInstance)
 				r.Post("/instances/{id}/sync", s.syncInstance)
 				r.Post("/instances/{id}/delete", s.deleteInstance)
+				r.Post("/drift/scan", s.runDriftScan)
 
 				r.Get("/users", s.usersPage)
 				r.Post("/users", s.createUser)

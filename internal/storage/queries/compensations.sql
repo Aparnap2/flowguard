@@ -78,3 +78,13 @@ RETURNING *;
 SELECT * FROM compensation_attempts
 WHERE plan_id = $1
 ORDER BY executed_at DESC, id DESC;
+
+-- name: ListCompensationContracts :many
+SELECT * FROM compensation_contracts
+ORDER BY provider ASC, effect_type ASC, version DESC
+LIMIT $1;
+
+-- name: ListRecentCompensationPlans :many
+SELECT * FROM compensation_plans
+ORDER BY created_at DESC, id DESC
+LIMIT $1;
