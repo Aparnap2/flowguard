@@ -132,3 +132,36 @@ func EvaluateStuckExecutions(execs []Execution, now time.Time, waitingMax, runni
 	}
 	return out
 }
+
+// ClockSkewFinding flags an execution whose StartedAt timestamp lies too far
+// in the future relative to FlowGuard's UTC clock (typical of TZ/clock drift
+// between n8n-main and n8n-worker containers).
+type ClockSkewFinding struct {
+	ExecutionID ID
+	WorkflowID  ID
+	Skew        time.Duration
+	Threshold   time.Duration
+	Reason      string
+}
+
+// EvaluateClockSkew flags executions whose StartedAt exceeds now+maxSkew.
+// A zero or negative maxSkew defaults to 2 minutes.
+func EvaluateClockSkew(execs []Execution, now time.Time, maxSkew time.Duration) []ClockSkewFinding {
+	if maxSkew <= 0 {
+		maxSkew = 2 * time.Minute
+	}
+	var out []ClockSkewFinding
+	for _, e := range execs {
+		if e.StartedAt == nil {
+			continue
+		}
+		skew := e.StartedAt.Sub(now)
+		if skew > maxSkew {
+			out = append(out, ClockSkewFinding{
+				ExecutionID: e.ID, WorkflowID: e.WorkflowID, Skew: skew, Threshold: maxSkew,
+				Reason: "execution startedAt is in the future relative to FlowGuard UTC clock",
+			})
+		}
+	}
+	return out
+}
