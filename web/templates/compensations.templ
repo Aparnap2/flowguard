@@ -1,0 +1,96 @@
+package webui
+
+import "strconv"
+
+templ CompensationsPage(data CompensationsData) {
+	@layout(data.BaseData) {
+		<div class="op-header">
+			<div class="op-header-left">
+				<h1>Compensations</h1>
+				<span class="tag mono">{ strconv.Itoa(len(data.Contracts)) } contracts</span>
+				<span class="tag mono">{ strconv.Itoa(len(data.Plans)) } plans</span>
+			</div>
+			<div class="page-actions">
+				<a class="btn btn-ghost btn-sm" href="/recovery">Recovery Center</a>
+			</div>
+		</div>
+
+		<div class="scope-note">
+			<strong>Explicit opt-in only (M10):</strong> compensation is modeled as a new, authorized business action — never an automatic rollback. Irreversible effects refuse compensation by default, and timed-out attempts remain <code>unknown</code> until independently verified.
+		</div>
+
+		<section class="panel">
+			<div class="panel-head">
+				<h2>Versioned compensation contracts</h2>
+				<span class="muted small mono">{ strconv.Itoa(len(data.Contracts)) } registered</span>
+			</div>
+			if len(data.Contracts) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Provider</th><th>Effect type</th><th>Version</th><th>Action</th><th>Reversible</th><th>Approval</th></tr>
+					</thead>
+					<tbody>
+						for _, c := range data.Contracts {
+							<tr>
+								<td class="mono">{ c.Provider }</td>
+								<td class="mono muted">{ c.EffectType }</td>
+								<td class="mono">v{ strconv.Itoa(c.Version) }</td>
+								<td class="mono">{ c.ActionName }</td>
+								<td>
+									if c.Reversible {
+										<span class="pill pill-ok">yes</span>
+									} else {
+										<span class="pill pill-bad">irreversible</span>
+									}
+								</td>
+								<td>
+									if c.RequiresApproval {
+										<span class="pill pill-warn">required</span>
+									} else {
+										<span class="pill pill-muted">optional</span>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty">
+					<p>No compensation contracts registered yet.</p>
+					<p class="muted small">Register versioned contracts through <code>internal/compensation</code> before proposing compensations for external effects.</p>
+				</div>
+			}
+		</section>
+
+		<section class="panel">
+			<div class="panel-head">
+				<h2>Recent compensation plans</h2>
+				<span class="muted small mono">{ strconv.Itoa(len(data.Plans)) } shown</span>
+			</div>
+			if len(data.Plans) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Plan</th><th>Operation</th><th>Contract</th><th>Status</th><th>Idempotency key</th><th>Expires</th><th>Reason</th></tr>
+					</thead>
+					<tbody>
+						for _, p := range data.Plans {
+							<tr>
+								<td class="mono muted">{ p.ID }</td>
+								<td><a class="mono" href={ templ.URL(p.OperationHref) }>{ p.OperationID }</a></td>
+								<td class="mono">v{ strconv.Itoa(p.ContractVersion) }</td>
+								<td><span class={ "pill " + p.StatusClass }>{ p.Status }</span></td>
+								<td class="mono muted">{ p.IdempotencyKey }</td>
+								<td class="mono small muted">{ p.ExpiresAt }</td>
+								<td class="small">{ p.Reason }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty">
+					<p>No compensation plans proposed yet.</p>
+				</div>
+			}
+		</section>
+	}
+}

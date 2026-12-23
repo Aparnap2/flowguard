@@ -40,6 +40,9 @@ templ layout(data BaseData) {
 								<a href="/consistency" class={ "side-link", templ.KV("active", data.Active == "consistency") }>
 									<span class="nav-dot"></span>Consistency
 								</a>
+								<a href="/drift" class={ "side-link", templ.KV("active", data.Active == "drift") }>
+									<span class="nav-dot"></span>Drift
+								</a>
 							</div>
 
 							<div class="nav-group">
@@ -56,6 +59,9 @@ templ layout(data BaseData) {
 								<div class="nav-group-label">Recover</div>
 								<a href="/recovery" class={ "side-link", templ.KV("active", data.Active == "recovery") }>
 									<span class="nav-dot"></span>Recovery Center
+								</a>
+								<a href="/compensations" class={ "side-link", templ.KV("active", data.Active == "compensations") }>
+									<span class="nav-dot"></span>Compensations
 								</a>
 							</div>
 

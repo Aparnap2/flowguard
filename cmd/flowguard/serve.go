@@ -14,6 +14,7 @@ import (
 	"github.com/Aparnap2/flowguard/internal/config"
 	"github.com/Aparnap2/flowguard/internal/consistency"
 	"github.com/Aparnap2/flowguard/internal/contract"
+	"github.com/Aparnap2/flowguard/internal/drift"
 	"github.com/Aparnap2/flowguard/internal/events"
 	"github.com/Aparnap2/flowguard/internal/jobs"
 	"github.com/Aparnap2/flowguard/internal/n8n"
@@ -102,6 +103,10 @@ func runServe(_ []string) error {
 	if err != nil {
 		return err
 	}
+	driftService, err := drift.NewService(store, logger, drift.Config{})
+	if err != nil {
+		return err
+	}
 
 	// Recovery planning is deterministic and separate from execution. No replay
 	// executors are registered by default, so replay actions fail closed until a
@@ -157,6 +162,8 @@ func runServe(_ []string) error {
 		Verification:   verificationService,
 		Consistency:    consistencyService,
 		Process:        store,
+		Compensations:  store,
+		Drift:          driftService,
 		Version:        version,
 		Commit:         commit,
 	})

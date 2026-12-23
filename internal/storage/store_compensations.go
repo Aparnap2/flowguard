@@ -262,6 +262,38 @@ func (s *Store) ListCompensationAttemptsByPlan(ctx context.Context, planID uuid.
 	return out, nil
 }
 
+// ListCompensationContracts returns bounded versioned compensation contracts.
+func (s *Store) ListCompensationContracts(ctx context.Context, limit int) ([]domain.CompensationContract, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows, err := s.q.ListCompensationContracts(ctx, int32(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.CompensationContract, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, compContractFromRow(r))
+	}
+	return out, nil
+}
+
+// ListRecentCompensationPlans returns bounded recent compensation plans.
+func (s *Store) ListRecentCompensationPlans(ctx context.Context, limit int) ([]domain.CompensationPlan, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows, err := s.q.ListRecentCompensationPlans(ctx, int32(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.CompensationPlan, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, compPlanFromRow(r))
+	}
+	return out, nil
+}
+
 func compContractFromRow(r sqlcgen.CompensationContract) domain.CompensationContract {
 	return domain.CompensationContract{
 		ID:                 r.ID,

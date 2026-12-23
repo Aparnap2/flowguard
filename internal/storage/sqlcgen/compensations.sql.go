@@ -389,6 +389,43 @@ func (q *Queries) ListCompensationAttemptsByPlan(ctx context.Context, planID uui
 	return items, nil
 }
 
+const listCompensationContracts = `-- name: ListCompensationContracts :many
+SELECT id, provider, effect_type, version, action_name, reversible, requires_approval, precondition_state, postcondition_state, created_at FROM compensation_contracts
+ORDER BY provider ASC, effect_type ASC, version DESC
+LIMIT $1
+`
+
+func (q *Queries) ListCompensationContracts(ctx context.Context, limit int32) ([]CompensationContract, error) {
+	rows, err := q.db.Query(ctx, listCompensationContracts, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompensationContract
+	for rows.Next() {
+		var i CompensationContract
+		if err := rows.Scan(
+			&i.ID,
+			&i.Provider,
+			&i.EffectType,
+			&i.Version,
+			&i.ActionName,
+			&i.Reversible,
+			&i.RequiresApproval,
+			&i.PreconditionState,
+			&i.PostconditionState,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCompensationPlansByOperation = `-- name: ListCompensationPlansByOperation :many
 SELECT id, operation_id, effect_id, contract_id, contract_version, idempotency_key, parameters, parameters_hash, status, version, proposed_by, approved_by, approved_at, expires_at, reason, error_message, created_at, updated_at FROM compensation_plans
 WHERE operation_id = $1
@@ -397,6 +434,51 @@ ORDER BY created_at DESC, id DESC
 
 func (q *Queries) ListCompensationPlansByOperation(ctx context.Context, operationID uuid.UUID) ([]CompensationPlan, error) {
 	rows, err := q.db.Query(ctx, listCompensationPlansByOperation, operationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompensationPlan
+	for rows.Next() {
+		var i CompensationPlan
+		if err := rows.Scan(
+			&i.ID,
+			&i.OperationID,
+			&i.EffectID,
+			&i.ContractID,
+			&i.ContractVersion,
+			&i.IdempotencyKey,
+			&i.Parameters,
+			&i.ParametersHash,
+			&i.Status,
+			&i.Version,
+			&i.ProposedBy,
+			&i.ApprovedBy,
+			&i.ApprovedAt,
+			&i.ExpiresAt,
+			&i.Reason,
+			&i.ErrorMessage,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecentCompensationPlans = `-- name: ListRecentCompensationPlans :many
+SELECT id, operation_id, effect_id, contract_id, contract_version, idempotency_key, parameters, parameters_hash, status, version, proposed_by, approved_by, approved_at, expires_at, reason, error_message, created_at, updated_at FROM compensation_plans
+ORDER BY created_at DESC, id DESC
+LIMIT $1
+`
+
+func (q *Queries) ListRecentCompensationPlans(ctx context.Context, limit int32) ([]CompensationPlan, error) {
+	rows, err := q.db.Query(ctx, listRecentCompensationPlans, limit)
 	if err != nil {
 		return nil, err
 	}

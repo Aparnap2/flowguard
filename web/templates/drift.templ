@@ -1,0 +1,68 @@
+package webui
+
+import "strconv"
+
+templ DriftPage(data DriftData) {
+	@layout(data.BaseData) {
+		<div class="op-header">
+			<div class="op-header-left">
+				<h1>Drift Detection</h1>
+				<span class="tag mono">{ strconv.Itoa(len(data.Findings)) } open findings</span>
+			</div>
+			<div class="page-actions">
+				if data.CanScan {
+					<form method="post" action="/drift/scan">
+						<input type="hidden" name="csrf_token" value={ data.CSRF }/>
+						<button class="btn btn-primary btn-sm" type="submit">Run bounded scan</button>
+					</form>
+				}
+				<a class="btn btn-ghost btn-sm" href="/consistency">Consistency</a>
+			</div>
+		</div>
+
+		if data.Flash == "scan-complete" {
+			<div class="flash flash-ok">Bounded drift scan completed against persisted operations and discrepancies.</div>
+		}
+
+		<div class="scope-note">
+			<strong>Bounded drift detection (M11):</strong> scans run strictly against persisted local state (operations, discrepancies, verification timestamps) — never continuous external polling. Findings deduplicate by fingerprint and auto-resolve when cleared.
+		</div>
+
+		<section class="panel">
+			<div class="panel-head">
+				<h2>Open drift findings</h2>
+				<span class="muted small mono">{ strconv.Itoa(len(data.Findings)) } active</span>
+			</div>
+			if len(data.Findings) > 0 {
+				<table class="table">
+					<thead>
+						<tr><th>Severity</th><th>Kind</th><th>Scope</th><th>Observed / Threshold</th><th>Summary</th><th>Last detected</th></tr>
+					</thead>
+					<tbody>
+						for _, f := range data.Findings {
+							<tr>
+								<td><span class={ "pill " + f.SeverityClass }>{ f.Severity }</span></td>
+								<td class="mono">{ f.Kind }</td>
+								<td>
+									if f.ScopeHref != "" {
+										<a class="mono" href={ templ.URL(f.ScopeHref) }>{ f.ScopeType }:{ f.ScopeID }</a>
+									} else {
+										<span class="mono muted">{ f.ScopeType }:{ f.ScopeID }</span>
+									}
+								</td>
+								<td class="mono small">{ f.Observed } / { f.Threshold }</td>
+								<td class="small">{ f.Summary }</td>
+								<td class="mono small muted">{ f.LastDetected }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			} else {
+				<div class="empty">
+					<p>No open drift findings.</p>
+					<p class="muted small">Run a bounded scan above to check for stale operations, repeated failures, or open discrepancies.</p>
+				</div>
+			}
+		</section>
+	}
+}
