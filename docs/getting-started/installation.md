@@ -58,3 +58,22 @@ make check      # gofmt + vet + golangci-lint + unit + PostgreSQL integration
 
 The binary refuses to start against a database schema newer than itself; deploy
 the matching version instead of downgrading silently.
+
+## Production boundaries & known limitations
+
+Before running FlowGuard outside a local showcase or non-critical early-access
+environment, note these explicit boundaries:
+
+- **Backups & RPO/RTO:** Off-host encrypted backups, scheduled restores, and
+  production RPO/RTO targets are operator responsibilities. The local drill in
+  [`backup-restore.md`](../operations/backup-restore.md) (`396 ms` restore) was
+  measured on a ~129 KB dev dataset, not a production database.
+- **Secret rotation:** Automated `FLOWGUARD_ENCRYPTION_KEY` rotation is not yet
+  implemented; back up the key securely in a secret manager.
+- **TLS & ingress:** FlowGuard serves plain HTTP; terminate TLS at a reverse
+  proxy (Caddy, nginx, Traefik, or cloud LB).
+- **External audit:** FlowGuard has not undergone an independent third-party
+  security audit and carries no compliance certifications.
+- **Chaos testing scope:** Automated multi-process `SIGKILL` and disk-pressure
+  orchestration are not yet automated in CI. See
+  [`acceptance-audit.md`](../operations/acceptance-audit.md).

@@ -26,6 +26,7 @@ See [docs/architecture/security.md](docs/architecture/security.md) and [docs/arc
 
 ## Out of Scope / Honest Limitations
 
-- FlowGuard is **not** certified for SOC 2, ISO 27001, or PCI-DSS.
-- External provider verification (M8) and automated secret-rotation workflows are not yet implemented.
+- FlowGuard is **not** certified for SOC 2, ISO 27001, or PCI-DSS, and has not yet undergone an independent external security audit.
+- Automated encryption-key rotation workflows (`FLOWGUARD_ENCRYPTION_KEY`), off-host encrypted backup automation, and automated retention/cleanup jobs are **not yet implemented**.
+- Read-only external state verification (M8), cross-system consistency (M9), and explicit opt-in compensation (M10) are implemented at the domain/storage/service layers, but provider-specific production adapters and production RPO/RTO SLAs remain operator responsibilities.
 - Operators are responsible for TLS termination, PostgreSQL backups, encryption key management (`FLOWGUARD_ENCRYPTION_KEY`), and host security.

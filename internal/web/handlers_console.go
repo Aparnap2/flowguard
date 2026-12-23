@@ -138,6 +138,8 @@ func (s *Server) operationsPage(w http.ResponseWriter, r *http.Request) {
 	ops, err := s.operations.List(r.Context(), filter, consoleListLimit)
 	if err != nil {
 		s.log.ErrorContext(r.Context(), "list operations", "error", err)
+		s.renderError(w, r, http.StatusInternalServerError, "Could not load operations.")
+		return
 	}
 	fromEdge := strings.TrimSpace(r.URL.Query().Get("from"))
 	toEdge := strings.TrimSpace(r.URL.Query().Get("to"))
@@ -149,11 +151,12 @@ func (s *Server) operationsPage(w http.ResponseWriter, r *http.Request) {
 			ids, eErr := edgeStore.ListOperationIDsByTransition(r.Context(), fromEdge, toEdge)
 			if eErr != nil {
 				s.log.ErrorContext(r.Context(), "filter operations by transition", "from", fromEdge, "to", toEdge, "error", eErr)
-			} else {
-				allowedEdge = make(map[uuid.UUID]struct{}, len(ids))
-				for _, id := range ids {
-					allowedEdge[id] = struct{}{}
-				}
+				s.renderError(w, r, http.StatusInternalServerError, "Could not filter operations by transition.")
+				return
+			}
+			allowedEdge = make(map[uuid.UUID]struct{}, len(ids))
+			for _, id := range ids {
+				allowedEdge[id] = struct{}{}
 			}
 		}
 	}
