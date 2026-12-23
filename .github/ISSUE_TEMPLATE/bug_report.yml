@@ -1,0 +1,43 @@
+name: Bug report
+description: Report reproducible unexpected behavior in FlowGuard
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands, n8n workflow fixture, or HTTP requests to reproduce.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows (Docker Desktop / PowerShell)
+        - Windows (WSL2)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FlowGuard commit / version & n8n version
+      placeholder: e.g. main (ec2c324), n8n 3.4.3, Docker Compose v2.x
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs (redact secrets!)
+      description: NEVER paste .env values, API keys, or session tokens.
+      render: shell

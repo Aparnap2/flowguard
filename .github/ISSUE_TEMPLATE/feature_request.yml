@@ -1,0 +1,23 @@
+name: Feature request
+description: Propose a reliability, observability, or DX improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: Which workflow reliability failure mode or operator task does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Keep within FlowGuard's Go + templ + HTMX + PostgreSQL architecture.
+    validations:
+      required: true
+  - type: textarea
+    id: non_goals
+    attributes:
+      label: Trade-offs or scope boundaries
+      description: Any risks around false success, duplicate side effects, or operational complexity?

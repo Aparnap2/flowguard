@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private Advisory)
+    url: https://github.com/Aparnap2/flowguard/security/advisories/new
+    about: Please report security issues privately rather than opening a public issue.
+  - name: Documentation & Guides
+    url: https://github.com/Aparnap2/flowguard/blob/main/docs/README.md
+    about: Installation, configuration, recovery architecture, and troubleshooting guides.

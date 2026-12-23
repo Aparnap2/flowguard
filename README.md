@@ -1,5 +1,11 @@
 # FlowGuard
 
+[![CI](https://github.com/Aparnap2/flowguard/actions/workflows/ci.yml/badge.svg)](https://github.com/Aparnap2/flowguard/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Go](https://img.shields.io/badge/Go-1.27+-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Status: Early Access](https://img.shields.io/badge/status-early--access-amber.svg)](docs/operations/acceptance-audit.md)
+[![Docker](https://img.shields.io/badge/Docker-Compose_v2-2496ED?logo=docker&logoColor=white)](deploy/docker-compose.yml)
+
 **Reliability, verification, and safe recovery control plane for [n8n](https://n8n.io).**
 
 n8n tells you whether an execution finished. FlowGuard answers the question that
@@ -27,15 +33,31 @@ Execution status is not business success. FlowGuard treats them as different
 facts and keeps `unknown` distinct from `failed` so a lost response never
 triggers a second side effect.
 
-## 60-second quick start
+## 60-second quick start (Linux · macOS · Windows)
+
+**Linux & macOS (Docker Compose v2):**
 
 ```bash
 git clone https://github.com/Aparnap2/flowguard.git
 cd flowguard
 make env      # writes .env with random secrets (mode 0600)
-make up       # docker compose up -d --build  (app + PostgreSQL)
-open http://localhost:8080
+make up       # docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
+open http://localhost:8080   # or xdg-open on Linux
 ```
+
+**Windows (WSL2 recommended, or native PowerShell without `make`):**
+
+```powershell
+git clone https://github.com/Aparnap2/flowguard.git
+cd flowguard
+Copy-Item .env.example .env
+# Populate FLOWGUARD_SESSION_SECRET, FLOWGUARD_ENCRYPTION_KEY (64 hex chars), and POSTGRES_PASSWORD
+# Full copy-paste PowerShell secret generator: docs/getting-started/installation.md
+docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
+Start-Process http://localhost:8080
+```
+
+> **macOS / Windows Docker note:** When connecting FlowGuard to a local n8n running on your host machine, use `http://host.docker.internal:5678` (not `localhost:5678`). Full platform instructions, upgrades, and production boundaries: [`docs/getting-started/installation.md`](docs/getting-started/installation.md).
 
 Sign in with the bootstrap owner from `.env`
 (`FLOWGUARD_BOOTSTRAP_ADMIN_EMAIL` / `FLOWGUARD_BOOTSTRAP_ADMIN_PASSWORD`),
@@ -170,10 +192,11 @@ flowchart LR
 
 ### Reference demos
 - [Retail Fulfillment Demo](testdata/demos/retail-fulfillment/README.md) — models order intake, courier booking, packing video evidence (timeout-after-commit), and accounting reconciliation (conflict).
-- n8n fixtures A/B/C in `testdata/n8n/`.
+- n8n fixtures A/B/C/D/E/F/G in `testdata/n8n/` + Mockoon APIs in `testdata/demos/`.
 
-### Remaining follow-ups
-- Live multi-process crash/restart chaos drills and backup/restore drill evidence.
+### Honest status & remaining follow-ups
+- FlowGuard is ready for **technical showcase and controlled early-access feedback** with non-critical workflows — **not** yet proven as a production-SLA platform.
+- Still open: independent external security audit, automated `FLOWGUARD_ENCRYPTION_KEY` rotation, off-host encrypted backup automation, and automated multi-process `SIGKILL` / disk-pressure chaos in CI. See [`docs/operations/acceptance-audit.md`](docs/operations/acceptance-audit.md).
 
 ## Local development
 
@@ -192,7 +215,8 @@ make check      # fmt + vet + lint + unit + PostgreSQL integration gates
 - [Recovery & verification scope guide](docs/guides/recovery.md)
 - [Verification scope ADR (0004)](docs/engineering-decisions/0004-verification-scope-and-external-ambiguity.md)
 - [Roadmap](docs/roadmap.md)
-- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
+- [Report a bug / request a feature](https://github.com/Aparnap2/flowguard/issues/new/choose)
 
 ## License
 
