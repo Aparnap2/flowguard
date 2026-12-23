@@ -10,42 +10,42 @@ evidence (tests, logs, or a recorded experiment). Passing tests alone is not
 proof of real-world behavior: the release-acceptance exercise and failure-
 injection laboratory are prerequisites before expanding feature scope.
 
-## Delivered baseline
+## Delivered baseline (M1–M13)
 
 | Milestone | Capability | Status |
 | --- | --- | --- |
 | M1 | Foundation: Go binary, PostgreSQL, auth/CSRF/roles, audit, templ + HTMX shell, Docker Compose, CI | ✅ |
-| M2 | n8n integration: encrypted instances, public-API client, SSRF guard, workflow/execution sync, River jobs | ✅ |
-| M3 | Workflow contracts and deterministic evaluator (JSON Schema, exact, regex, business rules; optional judge interface) | ✅ |
-| M4 | Business operations, checkpoints, central state machine, evidence, event inbox deduplication, correlation IDs | ✅ |
+| M2 | n8n integration: encrypted instances, public-API client, SSRF guard, workflow/execution sync, River jobs | ✅ (live n8n 3.4.3) |
+| M3 | Workflow contracts & deterministic evaluator (JSON Schema, exact, regex, business rules) + durable `event_inbox` | ✅ |
+| M4 | Business operations, checkpoints, central state machine, evidence, correlation IDs | ✅ |
 | M5 | n8n execution → business-operation lifecycle correlation adapter | ✅ |
 | M6 | Recovery & reconciliation engine: fail-closed classification, immutable expiring plans, guarded execution, leases/budgets, read-only bounded reconciliation | ✅ |
-| M7 | Recovery Center operator UI: bounded queue, evidence/detail history, explainable decisions, role-gated approval/execution/reconciliation | ✅ (verification recorded in `IMPLEMENTATION_PLAN.md`) |
+| M7 | Recovery Center operator UI + Operator Console (`/`, `/events`, `/operations`, `/consistency`, `/process`) | ✅ |
+| M8 | External State Verification (`migrations/0007_external_effects.sql`, `internal/verification`) | ✅ (core) |
+| M9 | Cross-System Consistency (`migrations/0008_consistency.sql`, `internal/consistency`, `/consistency` UI) | ✅ |
+| M10 | Explicit Opt-In Compensation (`migrations/0009_compensations.sql`, `internal/compensation`) | ✅ (core; no dedicated web UI yet) |
+| M11 | Bounded Drift Detection (`migrations/0010_drift.sql`, `internal/drift`) | ✅ (core; no dedicated web UI yet) |
+| M12 | Deterministic Failure-Injection Lab (`internal/failurelab`) + live 4-workflow / 15-scenario n8n + Mockoon E2E | ✅ (deterministic + Mockoon) |
+| M13 | Reliability Validation Suite (Process Explorer tests, pool-exhaustion & stale-lease chaos tests, backup/restore scripts, DB restart drill) | ✅ |
 
 M7 explicitly exposes verification scope: classification and the built-in
 `checkpoint-evidence/v1` reconciliation use local recorded evidence and do not
 query external providers. See
 [`docs/engineering-decisions/0004-verification-scope-and-external-ambiguity.md`](engineering-decisions/0004-verification-scope-and-external-ambiguity.md).
 
-## Pre-feature release acceptance gate
+## Post-alpha open items (not yet built)
 
-Before expanding the UI or adding new integrations/automation:
+- **PRD Module 5 — Maintenance & Economics:** `cost_per_verified_outcome`, rework cost estimates, maintenance backlog, and weekly report export.
+- **Dedicated web UIs** for M10 Compensation (`/compensations`) and M11 Drift Detection (`/drift`) — domain/storage/service layers are implemented and tested today.
+- **Reliability Monitor extras:** missing-error-handler detection across n8n workflows and automated retry-storm trend alerting.
+- **Document-processing integrity** (PRD §4.6: binary size/MIME/checksum verification).
+- **Operations & Security:** independent external security audit, automated `FLOWGUARD_ENCRYPTION_KEY` rotation, off-host encrypted backup automation, automated retention/cleanup jobs, and multi-process `SIGKILL`/disk-pressure chaos in CI.
 
-1. Run the full release acceptance audit against
-   [`docs/release/acceptance-checklist.md`](release/acceptance-checklist.md).
-2. Execute the automated failure-injection/lab scenarios against real
-   PostgreSQL (and a real self-hosted n8n instance where available).
-3. Fix release-blocking correctness, security, false-success, data-loss, or
-   operational issues.
-4. Record unverified/known limitations honestly.
+## Earlier design specifications (historical reference)
 
-The audit report lives in `docs/release/`.
-
-## Revised reliability roadmap
-
-These milestones are proposals, not implemented capabilities. Each must keep
-deterministic safety rules authoritative and preserve the M6/M7 fail-closed
-invariants.
+These milestone scopes informed the implemented M8–M13 layers above. Each
+keeps deterministic safety rules authoritative and preserves the M6/M7
+fail-closed invariants.
 
 ### M8 — External State Verification
 
