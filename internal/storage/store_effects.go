@@ -108,9 +108,7 @@ func (s *Store) RecordVerification(ctx context.Context, p RecordVerificationPara
 		observed = json.RawMessage("{}")
 	}
 	errMsg := p.ErrorMessage
-	if len(errMsg) > 1000 {
-		errMsg = errMsg[:1000]
-	}
+	errMsg = truncate(errMsg, 1000)
 	err := s.inTx(ctx, func(q *sqlcgen.Queries) error {
 		vRow, err := q.InsertExternalVerification(ctx, sqlcgen.InsertExternalVerificationParams{
 			EffectID:      p.EffectID,

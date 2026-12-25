@@ -121,9 +121,7 @@ func (s *Store) MarkEventProcessed(ctx context.Context, id uuid.UUID, workerID s
 
 // MarkEventRetryWait transitions a claimed event to retry_wait with nextAttemptAt.
 func (s *Store) MarkEventRetryWait(ctx context.Context, id uuid.UUID, workerID string, nextAttemptAt time.Time, lastErr string) error {
-	if len(lastErr) > 1000 {
-		lastErr = lastErr[:1000]
-	}
+	lastErr = truncate(lastErr, 1000)
 	n, err := s.q.MarkEventRetryWait(ctx, sqlcgen.MarkEventRetryWaitParams{
 		ID:            id,
 		LockedBy:      workerID,
@@ -141,9 +139,7 @@ func (s *Store) MarkEventRetryWait(ctx context.Context, id uuid.UUID, workerID s
 
 // MarkEventDeadLetter transitions a claimed event to dead_letter.
 func (s *Store) MarkEventDeadLetter(ctx context.Context, id uuid.UUID, workerID, lastErr string) error {
-	if len(lastErr) > 1000 {
-		lastErr = lastErr[:1000]
-	}
+	lastErr = truncate(lastErr, 1000)
 	n, err := s.q.MarkEventDeadLetter(ctx, sqlcgen.MarkEventDeadLetterParams{
 		ID:        id,
 		LockedBy:  workerID,

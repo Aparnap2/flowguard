@@ -441,10 +441,18 @@ func SanitizeError(err error) string {
 	msg := err.Error()
 	msg = strings.ReplaceAll(msg, "\n", " ")
 	msg = strings.ReplaceAll(msg, "\r", " ")
-	if len(msg) > 500 {
-		msg = msg[:500]
+	return truncateUTF8(msg, 500)
+}
+
+func truncateUTF8(s string, maxBytes int) string {
+	if maxBytes <= 0 || len(s) <= maxBytes {
+		return s
 	}
-	return msg
+	cut := maxBytes
+	for cut > 0 && (s[cut]&0xC0) == 0x80 {
+		cut--
+	}
+	return s[:cut]
 }
 
 // NormalizeBaseURL validates an n8n base URL and canonicalises it.

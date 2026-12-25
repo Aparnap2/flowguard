@@ -83,9 +83,7 @@ func (s *Store) UpdateInstanceStatus(ctx context.Context, id uuid.UUID, status d
 	if !status.Valid() {
 		return fmt.Errorf("invalid instance status %q", status)
 	}
-	if len(lastError) > 1000 {
-		lastError = lastError[:1000]
-	}
+	lastError = truncate(lastError, 1000)
 	return s.q.UpdateInstanceStatus(ctx, sqlcgen.UpdateInstanceStatusParams{
 		ID: id, Status: string(status), LastError: lastError,
 	})
