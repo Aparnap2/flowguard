@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 
 	"github.com/Aparnap2/flowguard/internal/domain"
@@ -85,7 +86,7 @@ func (s *Server) processExplorerPage(w http.ResponseWriter, r *http.Request) {
 			EntryCount:     n.EntryCount,
 			ReworkCount:    rework,
 			SharePct:       fmt.Sprintf("%.0f%%", pct),
-			Href:           "/operations?state=" + n.State,
+			Href:           operationsHref(graph.OperationType, "state", n.State, "", ""),
 		})
 	}
 
@@ -165,7 +166,7 @@ func (s *Server) processExplorerPage(w http.ResponseWriter, r *http.Request) {
 			IsRework:        rework,
 			IsException:     exc,
 			SharePct:        fmt.Sprintf("%.0f%%", share),
-			Href:            "/operations?from=" + e.FromState + "&to=" + e.ToState,
+			Href:            operationsHref(graph.OperationType, "", "", e.FromState, e.ToState),
 		}
 		table = append(table, row)
 		if exc && len(deviations) < 6 {
@@ -186,7 +187,7 @@ func (s *Server) processExplorerPage(w http.ResponseWriter, r *http.Request) {
 	if bottleneck.ToState != "" && bottleneck.AvgDurationMs > 0 {
 		bLabel = bottleneck.FromState + " → " + bottleneck.ToState
 		bTime = formatDurationMs(bottleneck.AvgDurationMs)
-		bHref = "/operations?from=" + bottleneck.FromState + "&to=" + bottleneck.ToState
+		bHref = operationsHref(graph.OperationType, "", "", bottleneck.FromState, bottleneck.ToState)
 	}
 
 	data := webui.ProcessExplorerData{
@@ -274,4 +275,22 @@ func formatDurationMs(ms int64) string {
 	mins := int(sec) / 60
 	rem := int(sec) % 60
 	return fmt.Sprintf("%dm %ds", mins, rem)
+}
+
+func operationsHref(opType, stateKey, stateVal, fromState, toState string) string {
+	q := url.Values{}
+	if stateKey != "" && stateVal != "" {
+		q.Set(stateKey, stateVal)
+	}
+	if fromState != "" && toState != "" {
+		q.Set("from", fromState)
+		q.Set("to", toState)
+	}
+	if opType != "" {
+		q.Set("type", opType)
+	}
+	if len(q) == 0 {
+		return "/operations"
+	}
+	return "/operations?" + q.Encode()
 }

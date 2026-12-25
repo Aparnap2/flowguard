@@ -441,6 +441,8 @@ func flashMessage(code string) string {
 		return "Reconciliation finished: inconclusive; operation state was not changed."
 	case "reconcile-unavailable":
 		return "Reconciliation finished: unavailable; operation state was not changed."
+	case "scan-complete":
+		return "Bounded drift scan completed against persisted operations and discrepancies."
 	default:
 		return ""
 	}

@@ -20,8 +20,8 @@ templ DriftPage(data DriftData) {
 			</div>
 		</div>
 
-		if data.Flash == "scan-complete" {
-			<div class="flash flash-ok">Bounded drift scan completed against persisted operations and discrepancies.</div>
+		if data.Flash != "" {
+			<div class="flash flash-ok">{ data.Flash }</div>
 		}
 
 		<div class="scope-note">
