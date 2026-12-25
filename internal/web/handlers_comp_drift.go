@@ -100,7 +100,7 @@ func (s *Server) driftPage(w http.ResponseWriter, r *http.Request) {
 		BaseData: s.baseData(w, r, "Drift Detection", "drift"),
 		Findings: rows,
 		CanScan:  canScan,
-		Flash:    r.URL.Query().Get("flash"),
+		Flash:    flashMessage(r.URL.Query().Get("flash")),
 	}))
 }
 

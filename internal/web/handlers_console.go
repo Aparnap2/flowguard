@@ -54,7 +54,7 @@ func (s *Server) eventsPage(w http.ResponseWriter, r *http.Request) {
 	rows := make([]webui.EventRow, 0, len(list))
 	for _, e := range list {
 		rows = append(rows, webui.EventRow{
-			ID:            shortID(e.ID.String()),
+			ID:            e.ID.String(),
 			Source:        e.Source,
 			InstanceID:    e.SourceInstanceID,
 			SourceEventID: e.SourceEventID,
@@ -70,10 +70,6 @@ func (s *Server) eventsPage(w http.ResponseWriter, r *http.Request) {
 			ReceivedAt:    e.ReceivedAt.UTC().Format(time.RFC3339),
 			CanReprocess:  e.Status == domain.EventStatusDeadLetter,
 		})
-	}
-	// Preserve full UUID in ID when reprocessing so POST target is valid.
-	for i, e := range list {
-		rows[i].ID = e.ID.String()
 	}
 
 	canReprocess := false
@@ -138,38 +134,54 @@ func (s *Server) operationsPage(w http.ResponseWriter, r *http.Request) {
 
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	qLower := strings.ToLower(query)
-
-	ops, err := s.operations.List(r.Context(), filter, consoleListLimit)
-	if err != nil {
-		s.log.ErrorContext(r.Context(), "list operations", "error", err)
-		s.renderError(w, r, http.StatusInternalServerError, "Could not load operations.")
-		return
-	}
+	typeFilter := strings.TrimSpace(r.URL.Query().Get("type"))
 	fromEdge := strings.TrimSpace(r.URL.Query().Get("from"))
 	toEdge := strings.TrimSpace(r.URL.Query().Get("to"))
-	var allowedEdge map[uuid.UUID]struct{}
+
+	var ops []domain.BusinessOperation
 	if fromEdge != "" && toEdge != "" {
-		if edgeStore, ok := s.process.(interface {
+		edgeStore, ok := s.process.(interface {
 			ListOperationIDsByTransition(context.Context, string, string) ([]uuid.UUID, error)
-		}); ok {
+		})
+		if ok {
 			ids, eErr := edgeStore.ListOperationIDsByTransition(r.Context(), fromEdge, toEdge)
 			if eErr != nil {
 				s.log.ErrorContext(r.Context(), "filter operations by transition", "from", fromEdge, "to", toEdge, "error", eErr)
 				s.renderError(w, r, http.StatusInternalServerError, "Could not filter operations by transition.")
 				return
 			}
-			allowedEdge = make(map[uuid.UUID]struct{}, len(ids))
 			for _, id := range ids {
-				allowedEdge[id] = struct{}{}
+				detail, gErr := s.operations.Get(r.Context(), id)
+				if gErr != nil {
+					if errors.Is(gErr, storage.ErrNotFound) {
+						continue
+					}
+					s.log.ErrorContext(r.Context(), "load edge-filtered operation", "operation_id", id, "error", gErr)
+					s.renderError(w, r, http.StatusInternalServerError, "Could not load filtered operations.")
+					return
+				}
+				if filter != "" && detail.Operation.State != filter {
+					continue
+				}
+				ops = append(ops, detail.Operation)
+				if len(ops) >= consoleListLimit {
+					break
+				}
 			}
+		}
+	} else {
+		var err error
+		ops, err = s.operations.List(r.Context(), filter, consoleListLimit)
+		if err != nil {
+			s.log.ErrorContext(r.Context(), "list operations", "error", err)
+			s.renderError(w, r, http.StatusInternalServerError, "Could not load operations.")
+			return
 		}
 	}
 	rows := make([]webui.OperationListRow, 0, len(ops))
 	for _, op := range ops {
-		if allowedEdge != nil {
-			if _, ok := allowedEdge[op.ID]; !ok {
-				continue
-			}
+		if typeFilter != "" && op.OperationType != typeFilter {
+			continue
 		}
 		if qLower != "" {
 			matches := strings.Contains(strings.ToLower(op.BusinessKey), qLower) ||

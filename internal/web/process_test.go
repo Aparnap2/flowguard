@@ -128,7 +128,7 @@ func TestProcessExplorerLinearBandsLatencyAndRework(t *testing.T) {
 		"+3 retry",
 		"pb-bar-rework",
 		"custom_state",
-		"/operations?from=processing&amp;to=unknown",
+		"/operations?from=processing&amp;to=unknown&amp;type=retail.fulfillment",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered Process Explorer HTML", want)
