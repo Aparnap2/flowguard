@@ -455,10 +455,14 @@ func severityClass(s domain.DiscrepancySeverity) string {
 }
 
 func truncateText(s string, max int) string {
-	if len(s) <= max {
+	if max <= 0 {
+		return ""
+	}
+	r := []rune(s)
+	if len(r) <= max {
 		return s
 	}
-	return s[:max] + "…"
+	return string(r[:max]) + "…"
 }
 
 func emptyDash(s string) string {
@@ -469,10 +473,11 @@ func emptyDash(s string) string {
 }
 
 func maskKey(k string) string {
-	if len(k) <= 8 {
+	r := []rune(k)
+	if len(r) <= 8 {
 		return k
 	}
-	return k[:4] + "…" + k[len(k)-4:]
+	return string(r[:4]) + "…" + string(r[len(r)-4:])
 }
 
 // buildWaterfallRows maps persisted state transitions into waterfall span rows

@@ -191,9 +191,7 @@ func (s *Store) FinishCompensationExecution(ctx context.Context, p FinishCompens
 	var attempt domain.CompensationAttempt
 	var plan domain.CompensationPlan
 	errMsg := p.ErrorMessage
-	if len(errMsg) > 1000 {
-		errMsg = errMsg[:1000]
-	}
+	errMsg = truncate(errMsg, 1000)
 	err := s.inTx(ctx, func(q *sqlcgen.Queries) error {
 		aRow, err := q.InsertCompensationAttempt(ctx, sqlcgen.InsertCompensationAttemptParams{
 			PlanID:             p.PlanID,

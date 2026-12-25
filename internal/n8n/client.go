@@ -437,9 +437,7 @@ func apiErrorFromResponse(resp *http.Response) error {
 	if msg == "" {
 		msg = strings.TrimSpace(string(body))
 	}
-	if len(msg) > 500 {
-		msg = msg[:500]
-	}
+	msg = truncateUTF8(msg, 500)
 	apiErr := &APIError{StatusCode: resp.StatusCode, Message: msg}
 	if resp.StatusCode == http.StatusTooManyRequests {
 		apiErr.RetryAfter = parseRetryAfter(resp.Header.Get("Retry-After"))

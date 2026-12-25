@@ -480,10 +480,14 @@ func mapErr(err error) error {
 }
 
 func truncate(s string, max int) string {
-	if len(s) <= max {
+	if max <= 0 || len(s) <= max {
 		return s
 	}
-	return s[:max]
+	cut := max
+	for cut > 0 && (s[cut]&0xC0) == 0x80 {
+		cut--
+	}
+	return s[:cut]
 }
 
 // MarshalMetadata encodes audit metadata, which must never contain secrets.
