@@ -312,12 +312,15 @@ func (s *Service) backoff(attempt int) time.Duration {
 		attempt = 1
 	}
 	delay := s.cfg.BaseBackoff
+	if delay > s.cfg.MaxBackoff {
+		delay = s.cfg.MaxBackoff
+	}
 	for i := 1; i < attempt; i++ {
-		delay *= 2
-		if delay >= s.cfg.MaxBackoff {
+		if delay >= s.cfg.MaxBackoff/2 {
 			delay = s.cfg.MaxBackoff
 			break
 		}
+		delay *= 2
 	}
 	jitterRange := delay / 2
 	if jitterRange <= 0 {
