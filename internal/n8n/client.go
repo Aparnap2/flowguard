@@ -452,9 +452,13 @@ func parseRetryAfter(value string) time.Duration {
 	if value == "" {
 		return 0
 	}
-	if secs, err := strconv.Atoi(value); err == nil {
+	const maxRetryAfterSecs = int64(24 * time.Hour / time.Second)
+	if secs, err := strconv.ParseInt(value, 10, 64); err == nil {
 		if secs <= 0 {
 			return 0
+		}
+		if secs > maxRetryAfterSecs {
+			return 24 * time.Hour
 		}
 		return time.Duration(secs) * time.Second
 	}
