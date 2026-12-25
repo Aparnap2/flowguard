@@ -48,7 +48,8 @@ func (c *CSRF) Validate(sessionID, token string) bool {
 	if err != nil {
 		return false
 	}
-	if c.now().Sub(time.Unix(issued, 0)) > c.ttl {
+	age := c.now().Sub(time.Unix(issued, 0))
+	if age > c.ttl || age < -5*time.Minute {
 		return false
 	}
 	payload := parts[0] + "." + parts[1]

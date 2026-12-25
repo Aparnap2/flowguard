@@ -183,15 +183,15 @@ func (s *Service) CSRFCookie(token string) *http.Cookie {
 func (s *Service) SessionTTL() time.Duration { return s.sessionTTL }
 
 func urlQueryEscape(s string) string {
-	// Minimal escaper for relative paths; net/url escapes "/" as %2F which is
-	// undesirable in a `next` parameter, so escape only unsafe characters.
+	// Escape query delimiters (&, =, #) so multi-param relative paths like
+	// /operations?from=a&to=b survive inside ?next=... without truncation.
 	const hex = "0123456789ABCDEF"
 	var b []byte
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		switch {
 		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9',
-			c == '-', c == '_', c == '.', c == '~', c == '/', c == '?', c == '&', c == '=', c == ':':
+			c == '-', c == '_', c == '.', c == '~', c == '/':
 			b = append(b, c)
 		default:
 			b = append(b, '%', hex[c>>4], hex[c&0x0f])
