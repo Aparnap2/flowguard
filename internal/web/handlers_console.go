@@ -41,10 +41,14 @@ func (s *Server) eventsPage(w http.ResponseWriter, r *http.Request) {
 	stats, err := s.events.Stats(r.Context())
 	if err != nil {
 		s.log.ErrorContext(r.Context(), "load event stats", "error", err)
+		s.renderError(w, r, http.StatusInternalServerError, "Could not load event statistics.")
+		return
 	}
 	list, err := s.events.List(r.Context(), filter, consoleListLimit)
 	if err != nil {
 		s.log.ErrorContext(r.Context(), "list events", "error", err)
+		s.renderError(w, r, http.StatusInternalServerError, "Could not load events.")
+		return
 	}
 
 	rows := make([]webui.EventRow, 0, len(list))
@@ -243,6 +247,8 @@ func (s *Server) operationDetailPage(w http.ResponseWriter, r *http.Request) {
 		effects, eErr := s.verification.ListByOperation(r.Context(), id)
 		if eErr != nil {
 			s.log.ErrorContext(r.Context(), "list external effects", "operation_id", id, "error", eErr)
+			s.renderError(w, r, http.StatusInternalServerError, "Could not load external effects.")
+			return
 		}
 		effRows = make([]webui.ExternalEffectRow, 0, len(effects))
 		for _, ef := range effects {
@@ -269,6 +275,8 @@ func (s *Server) operationDetailPage(w http.ResponseWriter, r *http.Request) {
 		runs, cErr := s.consistency.ListRuns(r.Context(), id, 20)
 		if cErr != nil {
 			s.log.ErrorContext(r.Context(), "list consistency runs", "operation_id", id, "error", cErr)
+			s.renderError(w, r, http.StatusInternalServerError, "Could not load consistency runs.")
+			return
 		}
 		crRows = make([]webui.ConsistencyRunRow, 0, len(runs))
 		for _, cr := range runs {
@@ -311,6 +319,8 @@ func (s *Server) consistencyPage(w http.ResponseWriter, r *http.Request) {
 	discs, err := s.consistency.ListOpenDiscrepancies(r.Context(), consoleListLimit)
 	if err != nil {
 		s.log.ErrorContext(r.Context(), "list open discrepancies", "error", err)
+		s.renderError(w, r, http.StatusInternalServerError, "Could not load open discrepancies.")
+		return
 	}
 	rows := make([]webui.DiscrepancyRow, 0, len(discs))
 	for _, d := range discs {

@@ -137,12 +137,19 @@ func (s *Server) renderInstances(w http.ResponseWriter, r *http.Request, status 
 	instances, err := s.n8n.List(r.Context())
 	if err != nil {
 		s.log.ErrorContext(r.Context(), "list n8n instances", "error", err)
+		s.renderError(w, r, http.StatusInternalServerError, "Could not load n8n instances.")
+		return
 	}
 	rows := make([]webui.InstanceRow, 0, len(instances))
 	for _, inst := range instances {
-		view, err := s.n8n.View(r.Context(), inst.ID)
-		if err != nil {
-			s.log.ErrorContext(r.Context(), "load n8n instance view", "instance_id", inst.ID, "error", err)
+		view, vErr := s.n8n.View(r.Context(), inst.ID)
+		if vErr != nil {
+			s.log.ErrorContext(r.Context(), "load n8n instance view", "instance_id", inst.ID, "error", vErr)
+			if errMsg == "" {
+				errMsg = "Some instance details could not be loaded."
+			}
+			rows = append(rows, instanceRow(inst, 0, 0))
+			continue
 		}
 		rows = append(rows, instanceRow(view.Instance, len(view.Workflows), len(view.Executions)))
 	}
